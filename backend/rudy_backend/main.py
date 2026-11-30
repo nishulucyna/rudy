@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import os
+import sys
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -9,13 +12,38 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from .core.config import BACKEND_HOST, BACKEND_PORT
-from .core.database import init_db
+from .core.database import db_session, get_all_settings, init_db
+from .providers.ollama import unload_all_ollama_models_sync
 from .routes import chat, entities, scenes, settings, stories
+
+
+def _start_parent_watchdog() -> None:
+    """Watch the piped stdin from Tauri; if rudy.exe exits or is force-killed, unload VRAM & exit."""
+    if os.environ.get("RUDY_PARENT_WATCHDOG") != "1":
+        return
+
+    def _watch() -> None:
+        try:
+            while sys.stdin.buffer.read(1):
+                pass
+        except Exception:
+            pass
+        try:
+            with db_session() as conn:
+                cfg = get_all_settings(conn)
+            ollama_url = cfg.get("ollama_url", "http://127.0.0.1:11434")
+        except Exception:
+            ollama_url = "http://127.0.0.1:11434"
+        unload_all_ollama_models_sync(ollama_url)
+        os._exit(0)
+
+    threading.Thread(target=_watch, name="rudy-parent-watchdog", daemon=True).start()
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    _start_parent_watchdog()
     yield
 
 

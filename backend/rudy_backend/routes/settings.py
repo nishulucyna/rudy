@@ -82,6 +82,16 @@ def telemetry() -> dict:
     return get_system_telemetry()
 
 
+@router.post("/unload-local")
+async def unload_local_models() -> dict:
+    """Immediately release all loaded local Ollama models from GPU VRAM and RAM."""
+    with db_session() as conn:
+        settings = get_all_settings(conn)
+    ollama = OllamaProvider(settings.get("ollama_url", "http://127.0.0.1:11434"))
+    unloaded = await ollama.unload_all_models()
+    return {"unloaded": unloaded}
+
+
 @router.get("/storage")
 def storage_stats() -> dict:
     return get_storage_stats()

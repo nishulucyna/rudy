@@ -8,6 +8,32 @@ import httpx
 from .base import GenerationParams, LLMProvider
 
 
+def unload_all_ollama_models_sync(base_url: str = "http://127.0.0.1:11434") -> list[str]:
+    """Synchronously evict every currently loaded Ollama model from GPU VRAM & RAM."""
+    url = base_url.rstrip("/")
+    unloaded: list[str] = []
+    try:
+        with httpx.Client(timeout=4.0) as client:
+            ps_resp = client.get(f"{url}/api/ps")
+            if ps_resp.status_code != 200:
+                return []
+            models = [
+                str(m.get("name") or m.get("model") or "").strip()
+                for m in (ps_resp.json().get("models") or [])
+                if (m.get("name") or m.get("model"))
+            ]
+            for model_name in models:
+                r = client.post(
+                    f"{url}/api/generate",
+                    json={"model": model_name, "keep_alive": 0},
+                )
+                if r.status_code == 200:
+                    unloaded.append(model_name)
+    except Exception:
+        pass
+    return unloaded
+
+
 class OllamaProvider(LLMProvider):
     name = "ollama"
 
@@ -41,6 +67,42 @@ class OllamaProvider(LLMProvider):
                 return models
         except Exception:
             return []
+
+    async def list_running_models(self) -> list[str]:
+        try:
+            async with httpx.AsyncClient(timeout=2.5) as client:
+                resp = await client.get(f"{self.base_url}/api/ps")
+                resp.raise_for_status()
+                payload = resp.json()
+                return [
+                    str(m.get("name") or m.get("model") or "").strip()
+                    for m in payload.get("models", [])
+                    if (m.get("name") or m.get("model"))
+                ]
+        except Exception:
+            return []
+
+    async def unload_model(self, model: str) -> bool:
+        if not model:
+            return False
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                resp = await client.post(
+                    f"{self.base_url}/api/generate",
+                    json={"model": model, "keep_alive": 0},
+                )
+                return resp.status_code == 200
+        except Exception:
+            return False
+
+    async def unload_all_models(self) -> list[str]:
+        """Immediately evict every currently loaded Ollama model from GPU VRAM & system RAM."""
+        running = await self.list_running_models()
+        unloaded: list[str] = []
+        for model_name in running:
+            if await self.unload_model(model_name):
+                unloaded.append(model_name)
+        return unloaded
 
     async def stream_chat(
         self,
