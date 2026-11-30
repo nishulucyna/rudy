@@ -16,14 +16,14 @@ function ModalFrame({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(0, 0, 0, 0.58)", backdropFilter: "blur(6px)" }}
+      style={{ background: "rgba(0, 0, 0, 0.62)", backdropFilter: "blur(6px)" }}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl max-h-[86vh] rounded-xl flex flex-col overflow-hidden"
+        className="w-full max-w-xl max-h-[86vh] rounded-lg flex flex-col overflow-hidden polaroid-card"
         style={{
           background: "var(--bg-surface-solid)",
-          border: "1px solid var(--border-strong)",
+          borderColor: "var(--border-strong)",
           boxShadow: "var(--shadow-float)",
         }}
         onClick={(e) => e.stopPropagation()}
@@ -117,34 +117,34 @@ export function StoryModal({
 
   return (
     <ModalFrame
-      title={initial ? "Writing Voice & Story Settings" : "New Story Universe"}
-      subtitle="Each story maintains its own isolated cast, places, canon, and literary voice."
+      title={initial ? "Voice & Tone" : "New Story"}
+      subtitle="Shape how this story sounds and remembers."
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-              Story Title *
+              Title *
             </label>
             <input
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Late November in Rain"
-              className="w-full px-3 py-2 rounded-md text-sm focus:outline-none"
+              className="w-full px-3 py-2 rounded text-sm focus:outline-none"
               style={inputStyle}
             />
           </div>
           <div>
             <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-              Your Protagonist Name
+              Your Protagonist
             </label>
             <input
               value={protagonistName}
               onChange={(e) => setProtagonistName(e.target.value)}
-              placeholder="Rudy will never speak for them"
-              className="w-full px-3 py-2 rounded-md text-sm focus:outline-none"
+              placeholder="Optional name"
+              className="w-full px-3 py-2 rounded text-sm focus:outline-none"
               style={inputStyle}
             />
           </div>
@@ -152,14 +152,14 @@ export function StoryModal({
 
         <div>
           <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-            Premise / Emotional Core
+            Premise
           </label>
           <textarea
             rows={2}
             value={premise}
             onChange={(e) => setPremise(e.target.value)}
-            placeholder="A short anchor for the world and central tension…"
-            className="w-full px-3 py-2 rounded-md text-xs leading-relaxed focus:outline-none resize-none"
+            placeholder="Where the story begins, and what quietly pulls it forward…"
+            className="w-full px-3 py-2 rounded text-xs leading-relaxed focus:outline-none resize-none"
             style={inputStyle}
           />
         </div>
@@ -182,12 +182,12 @@ export function StoryModal({
               value: tense,
               set: setTense,
               options: [
-                ["past", "Past Tense"],
-                ["present", "Present Tense"],
+                ["past", "Past"],
+                ["present", "Present"],
               ],
             },
             {
-              label: "Prose Length",
+              label: "Length",
               value: proseLength,
               set: setProseLength,
               options: [
@@ -222,7 +222,7 @@ export function StoryModal({
               value: pacing,
               set: setPacing,
               options: [
-                ["slow", "Slow & Quiet"],
+                ["slow", "Slow"],
                 ["measured", "Measured"],
                 ["fast", "Fast"],
               ],
@@ -232,10 +232,10 @@ export function StoryModal({
               value: tone,
               set: setTone,
               options: [
-                ["intimate_cinematic", "Intimate Cinematic"],
+                ["intimate_cinematic", "Intimate"],
                 ["realistic", "Realistic"],
-                ["romantic", "Romantic / Longing"],
-                ["bleak", "Bleak / Weighty"],
+                ["romantic", "Longing"],
+                ["bleak", "Bleak"],
                 ["dark_fantasy", "Dark Fantasy"],
                 ["humorous", "Dry Humor"],
               ],
@@ -245,16 +245,16 @@ export function StoryModal({
               value: continuityMode,
               set: setContinuityMode,
               options: [
-                ["strict", "Strict Canon"],
+                ["strict", "Strict"],
                 ["flexible", "Flexible"],
               ],
             },
             {
-              label: "Cast Autonomy",
+              label: "Autonomy",
               value: characterAutonomy,
               set: setCharacterAutonomy,
               options: [
-                ["high", "High (Independent)"],
+                ["high", "High"],
                 ["medium", "Medium"],
                 ["low", "Low"],
               ],
@@ -270,7 +270,7 @@ export function StoryModal({
               <select
                 value={field.value}
                 onChange={(e) => field.set(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-md text-xs focus:outline-none"
+                className="w-full px-2.5 py-1.5 rounded text-xs focus:outline-none"
                 style={inputStyle}
               >
                 {field.options.map(([val, text]) => (
@@ -285,14 +285,14 @@ export function StoryModal({
 
         <div>
           <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-            Custom Writing Rules (Optional)
+            Style Notes
           </label>
           <textarea
             rows={2}
             value={customInstructions}
             onChange={(e) => setCustomInstructions(e.target.value)}
-            placeholder="e.g. Avoid melodramatic clichés, favor subtext over exposition, keep dialogue grounded…"
-            className="w-full px-3 py-2 rounded-md text-xs leading-relaxed focus:outline-none resize-none"
+            placeholder="e.g. Favor silence and subtext over exposition…"
+            className="w-full px-3 py-2 rounded text-xs leading-relaxed focus:outline-none resize-none"
             style={inputStyle}
           />
         </div>
@@ -301,7 +301,7 @@ export function StoryModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-2 rounded-md text-xs cursor-pointer"
+            className="px-3.5 py-2 rounded text-xs cursor-pointer"
             style={{ color: "var(--ink-secondary)" }}
           >
             Cancel
@@ -309,10 +309,9 @@ export function StoryModal({
           <button
             type="submit"
             disabled={saving || !title.trim()}
-            className="px-4 py-2 rounded-md text-xs font-medium cursor-pointer disabled:opacity-40"
-            style={{ background: "var(--accent)", color: "#111113" }}
+            className="px-4 py-2 rounded text-xs font-medium cursor-pointer disabled:opacity-40 btn-mono-primary"
           >
-            {saving ? "Saving…" : initial ? "Save Changes" : "Create Story"}
+            {saving ? "Saving…" : initial ? "Save" : "Create"}
           </button>
         </div>
       </form>
@@ -361,7 +360,7 @@ export function CharacterModal({
   return (
     <ModalFrame
       title={initial ? initial.name : "New Character"}
-      subtitle="Separate timeless personality (Core) from current mood, injuries, or active goals (State)."
+      subtitle="Who they always are, and how the last scene left them."
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
@@ -374,7 +373,7 @@ export function CharacterModal({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-3 py-2 rounded-md text-sm focus:outline-none"
+              className="w-full px-3 py-2 rounded text-sm focus:outline-none"
               style={inputStyle}
             />
           </div>
@@ -385,12 +384,12 @@ export function CharacterModal({
             <select
               value={role}
               onChange={(e) => setRole(e.target.value)}
-              className="w-full px-3 py-2 rounded-md text-sm focus:outline-none"
+              className="w-full px-3 py-2 rounded text-sm focus:outline-none"
               style={inputStyle}
             >
               <option value="protagonist">Protagonist</option>
-              <option value="companion">Companion / Co-lead</option>
-              <option value="npc">Supporting / NPC</option>
+              <option value="companion">Co-lead</option>
+              <option value="npc">Supporting</option>
               <option value="antagonist">Antagonist</option>
             </select>
           </div>
@@ -398,41 +397,41 @@ export function CharacterModal({
 
         <div>
           <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-            Aliases / Trigger Names (comma-separated)
+            Nicknames / Aliases
           </label>
           <input
             value={aliases}
             onChange={(e) => setAliases(e.target.value)}
-            placeholder="Nicknames that pull this character into context when mentioned"
-            className="w-full px-3 py-2 rounded-md text-xs focus:outline-none"
+            placeholder="Comma-separated"
+            className="w-full px-3 py-2 rounded text-xs focus:outline-none"
             style={inputStyle}
           />
         </div>
 
         <div>
           <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-            Static Core (Canonical — Never Auto-Overwritten)
+            Core (Voice, Presence, History)
           </label>
           <textarea
             rows={4}
             value={staticCore}
             onChange={(e) => setStaticCore(e.target.value)}
-            placeholder="Voice, speech cadence, core values, flaws, physical presence, backstory…"
-            className="w-full px-3 py-2 rounded-md text-xs leading-relaxed focus:outline-none"
+            placeholder="How they speak, what they carry, flaws, temperament…"
+            className="w-full px-3 py-2 rounded text-xs leading-relaxed focus:outline-none"
             style={inputStyle}
           />
         </div>
 
         <div>
           <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-            Dynamic State (Evolves Scene to Scene)
+            Current State
           </label>
           <textarea
             rows={2}
             value={dynamicState}
             onChange={(e) => setDynamicState(e.target.value)}
-            placeholder="Current mood, exhaustion, secrets held right now, immediate goal…"
-            className="w-full px-3 py-2 rounded-md text-xs leading-relaxed focus:outline-none"
+            placeholder="Mood, exhaustion, immediate tension…"
+            className="w-full px-3 py-2 rounded text-xs leading-relaxed focus:outline-none"
             style={inputStyle}
           />
         </div>
@@ -445,8 +444,8 @@ export function CharacterModal({
             rows={2}
             value={relationships}
             onChange={(e) => setRelationships(e.target.value)}
-            placeholder="History, unspoken tension, loyalties with other characters…"
-            className="w-full px-3 py-2 rounded-md text-xs leading-relaxed focus:outline-none"
+            placeholder="Unspoken ties with others in the story…"
+            className="w-full px-3 py-2 rounded text-xs leading-relaxed focus:outline-none"
             style={inputStyle}
           />
         </div>
@@ -457,7 +456,7 @@ export function CharacterModal({
             checked={alwaysInclude}
             onChange={(e) => setAlwaysInclude(e.target.checked)}
           />
-          Always pin in context (even if not explicitly staged in the room)
+          Keep pinned in every scene
         </label>
 
         <div className="flex items-center justify-between pt-2">
@@ -465,7 +464,7 @@ export function CharacterModal({
             <button
               type="button"
               onClick={async () => {
-                if (window.confirm(`Delete character "${initial.name}"?`)) {
+                if (window.confirm(`Delete "${initial.name}"?`)) {
                   await onDelete();
                   onClose();
                 }
@@ -482,17 +481,13 @@ export function CharacterModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 rounded-md text-xs cursor-pointer"
+              className="px-3.5 py-2 rounded text-xs cursor-pointer"
               style={{ color: "var(--ink-secondary)" }}
             >
               Cancel
             </button>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-md text-xs font-medium cursor-pointer"
-              style={{ background: "var(--accent)", color: "#111113" }}
-            >
-              Save Character
+            <button type="submit" className="px-4 py-2 rounded text-xs font-medium cursor-pointer btn-mono-primary">
+              Save
             </button>
           </div>
         </div>
@@ -538,7 +533,7 @@ export function PlaceModal({
   return (
     <ModalFrame
       title={initial ? initial.name : "New Place"}
-      subtitle="Locations ground sensory details and auto-trigger whenever mentioned in dialogue."
+      subtitle="Light, geometry, and atmosphere."
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
@@ -550,56 +545,56 @@ export function PlaceModal({
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. The Upstairs Kitchen on Elm"
-            className="w-full px-3 py-2 rounded-md text-sm focus:outline-none"
+            placeholder="e.g. Platform Four"
+            className="w-full px-3 py-2 rounded text-sm focus:outline-none"
             style={inputStyle}
           />
         </div>
         <div>
           <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-            Aliases (comma-separated)
+            Aliases
           </label>
           <input
             value={aliases}
             onChange={(e) => setAliases(e.target.value)}
-            className="w-full px-3 py-2 rounded-md text-xs focus:outline-none"
+            className="w-full px-3 py-2 rounded text-xs focus:outline-none"
             style={inputStyle}
           />
         </div>
         <div>
           <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-            Sensory Description
+            Details
           </label>
           <textarea
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Lighting, layout, textures, objects that matter…"
-            className="w-full px-3 py-2 rounded-md text-xs leading-relaxed focus:outline-none"
+            placeholder="What you see when you step inside…"
+            className="w-full px-3 py-2 rounded text-xs leading-relaxed focus:outline-none"
             style={inputStyle}
           />
         </div>
         <div>
           <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-            Atmosphere / Soundscape
+            Atmosphere
           </label>
           <input
             value={atmosphere}
             onChange={(e) => setAtmosphere(e.target.value)}
-            placeholder="e.g. Distant train hum, warm stove light, cool draft by the balcony door"
-            className="w-full px-3 py-2 rounded-md text-xs focus:outline-none"
+            placeholder="Sound, light, weather…"
+            className="w-full px-3 py-2 rounded text-xs focus:outline-none"
             style={inputStyle}
           />
         </div>
         <div>
           <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-            Rules / Continuity Notes
+            Continuity Notes
           </label>
           <textarea
             rows={2}
             value={rulesOrNotes}
             onChange={(e) => setRulesOrNotes(e.target.value)}
-            className="w-full px-3 py-2 rounded-md text-xs focus:outline-none"
+            className="w-full px-3 py-2 rounded text-xs focus:outline-none"
             style={inputStyle}
           />
         </div>
@@ -608,7 +603,7 @@ export function PlaceModal({
             <button
               type="button"
               onClick={async () => {
-                if (window.confirm(`Delete place "${initial.name}"?`)) {
+                if (window.confirm(`Delete "${initial.name}"?`)) {
                   await onDelete();
                   onClose();
                 }
@@ -622,11 +617,11 @@ export function PlaceModal({
             <span />
           )}
           <div className="flex gap-2">
-            <button type="button" onClick={onClose} className="px-3.5 py-2 rounded-md text-xs cursor-pointer" style={{ color: "var(--ink-secondary)" }}>
+            <button type="button" onClick={onClose} className="px-3.5 py-2 rounded text-xs cursor-pointer" style={{ color: "var(--ink-secondary)" }}>
               Cancel
             </button>
-            <button type="submit" className="px-4 py-2 rounded-md text-xs font-medium cursor-pointer" style={{ background: "var(--accent)", color: "#111113" }}>
-              Save Place
+            <button type="submit" className="px-4 py-2 rounded text-xs font-medium cursor-pointer btn-mono-primary">
+              Save
             </button>
           </div>
         </div>
@@ -675,8 +670,8 @@ export function LoreModal({
 
   return (
     <ModalFrame
-      title={initial ? initial.title : "New Lore / Canon Entry"}
-      subtitle="Triggered deterministically by keywords (zero VRAM cost) or pinned globally."
+      title={initial ? initial.title : "New World Note"}
+      subtitle="Facts, promises, and objects remembered when mentioned."
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
@@ -688,79 +683,78 @@ export function LoreModal({
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. The Broken Watch, The Pact of Winter…"
-            className="w-full px-3 py-2 rounded-md text-sm focus:outline-none"
+            placeholder="e.g. The Silver Lighter"
+            className="w-full px-3 py-2 rounded text-sm focus:outline-none"
             style={inputStyle}
           />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-              Category
+              Kind
             </label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full px-3 py-2 rounded-md text-xs focus:outline-none"
+              className="w-full px-3 py-2 rounded text-xs focus:outline-none"
               style={inputStyle}
             >
-              <option value="lore">World Lore</option>
-              <option value="event">Established Event</option>
-              <option value="item">Object / Artifact</option>
-              <option value="faction">Faction / Family</option>
-              <option value="rule">World Rule</option>
+              <option value="lore">World Note</option>
+              <option value="event">Event</option>
+              <option value="item">Object</option>
+              <option value="faction">Group</option>
+              <option value="rule">Rule</option>
             </select>
           </div>
           <div>
             <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-              Memory Category
+              Persistence
             </label>
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as "canonical" | "temporary" | "historical")}
-              className="w-full px-3 py-2 rounded-md text-xs focus:outline-none"
+              className="w-full px-3 py-2 rounded text-xs focus:outline-none"
               style={inputStyle}
             >
-              <option value="canonical">Canonical (Protected)</option>
+              <option value="canonical">Canonical</option>
               <option value="temporary">Temporary</option>
-              <option value="historical">Historical (Archive Only)</option>
+              <option value="historical">Archived</option>
             </select>
           </div>
         </div>
         <div>
           <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-            Trigger Keywords (comma-separated)
+            Trigger Words (comma-separated)
           </label>
           <input
             value={keywords}
             onChange={(e) => setKeywords(e.target.value)}
-            placeholder="Words that pull this entry into the prompt when mentioned"
-            className="w-full px-3 py-2 rounded-md text-xs focus:outline-none"
+            className="w-full px-3 py-2 rounded text-xs focus:outline-none"
             style={inputStyle}
           />
         </div>
         <div>
           <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-            Canonical Facts
+            Details
           </label>
           <textarea
             rows={4}
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            className="w-full px-3 py-2 rounded-md text-xs leading-relaxed focus:outline-none"
+            className="w-full px-3 py-2 rounded text-xs leading-relaxed focus:outline-none"
             style={inputStyle}
           />
         </div>
         <label className="flex items-center gap-2 text-xs cursor-pointer" style={{ color: "var(--ink-secondary)" }}>
           <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />
-          Pin in every scene (world rules & core facts)
+          Always keep in memory
         </label>
         <div className="flex items-center justify-between pt-2">
           {initial && onDelete ? (
             <button
               type="button"
               onClick={async () => {
-                if (window.confirm(`Delete lore "${initial.title}"?`)) {
+                if (window.confirm(`Delete "${initial.title}"?`)) {
                   await onDelete();
                   onClose();
                 }
@@ -774,11 +768,11 @@ export function LoreModal({
             <span />
           )}
           <div className="flex gap-2">
-            <button type="button" onClick={onClose} className="px-3.5 py-2 rounded-md text-xs cursor-pointer" style={{ color: "var(--ink-secondary)" }}>
+            <button type="button" onClick={onClose} className="px-3.5 py-2 rounded text-xs cursor-pointer" style={{ color: "var(--ink-secondary)" }}>
               Cancel
             </button>
-            <button type="submit" className="px-4 py-2 rounded-md text-xs font-medium cursor-pointer" style={{ background: "var(--accent)", color: "#111113" }}>
-              Save Entry
+            <button type="submit" className="px-4 py-2 rounded text-xs font-medium cursor-pointer btn-mono-primary">
+              Save
             </button>
           </div>
         </div>
@@ -829,8 +823,8 @@ export function NewSceneModal({
 
   return (
     <ModalFrame
-      title="New Scene"
-      subtitle="Prior committed scene summaries stay in memory automatically."
+      title="New Frame"
+      subtitle="Everything prior remains quietly remembered."
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
@@ -843,19 +837,19 @@ export function NewSceneModal({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. The Walk Home"
-            className="w-full px-3 py-2 rounded-md text-sm focus:outline-none"
+            className="w-full px-3 py-2 rounded text-sm focus:outline-none"
             style={inputStyle}
           />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-              Location
+              Place
             </label>
             <select
               value={placeId}
               onChange={(e) => setPlaceId(e.target.value)}
-              className="w-full px-3 py-2 rounded-md text-xs focus:outline-none"
+              className="w-full px-3 py-2 rounded text-xs focus:outline-none"
               style={inputStyle}
             >
               <option value="">Unset</option>
@@ -868,13 +862,13 @@ export function NewSceneModal({
           </div>
           <div>
             <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-              Time & Atmosphere
+              Time & Weather
             </label>
             <input
               value={timeAtmo}
               onChange={(e) => setTimeAtmo(e.target.value)}
               placeholder="e.g. Dusk · Damp pavement"
-              className="w-full px-3 py-2 rounded-md text-xs focus:outline-none"
+              className="w-full px-3 py-2 rounded text-xs focus:outline-none"
               style={inputStyle}
             />
           </div>
@@ -882,7 +876,7 @@ export function NewSceneModal({
         {characters.length > 0 && (
           <div>
             <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1.5" style={{ color: "var(--ink-muted)" }}>
-              Who Is Present?
+              Present
             </label>
             <div className="flex flex-wrap gap-1.5">
               {characters.map((c) => {
@@ -892,13 +886,11 @@ export function NewSceneModal({
                     key={c.id}
                     type="button"
                     onClick={() => toggleId(c.id)}
-                    className="px-2.5 py-1 rounded-full text-xs cursor-pointer"
+                    className="px-2.5 py-1 rounded text-xs cursor-pointer"
                     style={{
-                      background: active ? "var(--accent-soft)" : "var(--bg-hover)",
-                      color: active ? "var(--accent)" : "var(--ink-secondary)",
-                      border: active
-                        ? "1px solid var(--border-accent)"
-                        : "1px solid var(--border-hairline)",
+                      background: active ? "var(--ink-primary)" : "var(--bg-elevated)",
+                      color: active ? "var(--bg-canvas)" : "var(--ink-secondary)",
+                      border: "1px solid var(--border-hairline)",
                     }}
                   >
                     {c.name}
@@ -910,21 +902,21 @@ export function NewSceneModal({
         )}
         <div>
           <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-            Opening Tension (Optional)
+            Opening Tension
           </label>
           <textarea
             rows={2}
             value={tension}
             onChange={(e) => setTension(e.target.value)}
-            className="w-full px-3 py-2 rounded-md text-xs focus:outline-none resize-none"
+            className="w-full px-3 py-2 rounded text-xs focus:outline-none resize-none"
             style={inputStyle}
           />
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className="px-3.5 py-2 rounded-md text-xs cursor-pointer" style={{ color: "var(--ink-secondary)" }}>
+          <button type="button" onClick={onClose} className="px-3.5 py-2 rounded text-xs cursor-pointer" style={{ color: "var(--ink-secondary)" }}>
             Cancel
           </button>
-          <button type="submit" className="px-4 py-2 rounded-md text-xs font-medium cursor-pointer" style={{ background: "var(--accent)", color: "#111113" }}>
+          <button type="submit" className="px-4 py-2 rounded text-xs font-medium cursor-pointer btn-mono-primary">
             Open Scene
           </button>
         </div>

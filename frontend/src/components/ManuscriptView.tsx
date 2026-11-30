@@ -18,7 +18,6 @@ interface ManuscriptViewProps {
   messages: Message[];
   streamingText: string;
   isStreaming: boolean;
-  streamingProvider: string;
   errorBanner: string | null;
   onDismissError: () => void;
   onEditMessage: (messageId: string, content: string) => Promise<void>;
@@ -48,7 +47,6 @@ export function ManuscriptView({
   messages,
   streamingText,
   isStreaming,
-  streamingProvider,
   errorBanner,
   onDismissError,
   onEditMessage,
@@ -78,42 +76,30 @@ export function ManuscriptView({
   };
 
   if (!story || !scene) {
-    return (
-      <div className="flex-1 flex items-center justify-center px-6">
-        <div className="text-center max-w-md space-y-3">
-          <h1 className="font-display text-4xl italic font-normal tracking-wide">
-            rudy
-          </h1>
-          <p className="text-sm leading-relaxed" style={{ color: "var(--ink-secondary)" }}>
-            A quiet, local-first space for long-form stories, living characters, and unbroken memory.
-          </p>
-        </div>
-      </div>
-    );
+    return null;
   }
 
   return (
     <div className="flex-1 overflow-y-auto px-5 sm:px-10 pt-10 pb-44">
-      <article className="max-w-[66ch] mx-auto">
-        {/* Editorial Scene Masthead */}
+      <article className="max-w-[64ch] mx-auto">
+        {/* Minimalist Polaroid / Vinyl Liner-Note Scene Header */}
         <header
-          className="pb-8 mb-10 text-center"
+          className="pb-8 mb-11 text-center"
           style={{ borderBottom: "1px solid var(--border-hairline)" }}
         >
           <div
-            className="font-mono-meta text-[11px] uppercase tracking-[0.26em]"
-            style={{ color: "var(--accent)" }}
+            className="font-mono-meta text-[10px] uppercase tracking-[0.28em]"
+            style={{ color: "var(--ink-muted)" }}
           >
-            Scene {String(scene.scene_number).padStart(2, "0")}
-            {scene.status === "committed" ? " · Archived" : ""}
+            Frame {String(scene.scene_number).padStart(2, "0")}
           </div>
 
-          <h1 className="font-display text-4xl sm:text-[2.65rem] font-normal italic leading-tight mt-2 tracking-tight">
+          <h1 className="font-display text-4xl sm:text-[2.75rem] font-normal italic leading-tight mt-2 tracking-tight">
             {scene.title}
           </h1>
 
           <div
-            className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-mono-meta text-[11px]"
+            className="mt-3.5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 font-mono-meta text-[10px] tracking-[0.06em]"
             style={{ color: "var(--ink-muted)" }}
           >
             {place ? (
@@ -125,7 +111,7 @@ export function ManuscriptView({
                 className="underline decoration-dotted underline-offset-4 cursor-pointer"
                 style={{ color: "var(--ink-muted)" }}
               >
-                set location
+                set place
               </button>
             )}
             {scene.time_atmosphere && (
@@ -143,24 +129,22 @@ export function ManuscriptView({
           </div>
 
           {scene.summary && (
-            <p
-              className="mt-5 text-xs italic max-w-lg mx-auto leading-relaxed font-prose"
-              style={{ color: "var(--ink-secondary)" }}
-            >
-              “{scene.summary}”
-            </p>
+            <div className="mt-6 max-w-md mx-auto px-4 py-3 rounded polaroid-card">
+              <p
+                className="text-xs italic leading-relaxed font-prose"
+                style={{ color: "var(--ink-secondary)" }}
+              >
+                “{scene.summary}”
+              </p>
+            </div>
           )}
         </header>
 
-        {/* Error banner if provider fails */}
+        {/* Quiet Error Notice */}
         {errorBanner && (
           <div
-            className="mb-8 px-4 py-3 rounded-md flex items-start justify-between gap-3 text-xs"
-            style={{
-              background: "rgba(201, 111, 107, 0.12)",
-              border: "1px solid rgba(201, 111, 107, 0.35)",
-              color: "var(--ink-primary)",
-            }}
+            className="mb-8 px-4 py-3 rounded flex items-start justify-between gap-3 text-xs polaroid-card"
+            style={{ borderColor: "var(--danger)" }}
           >
             <span className="leading-relaxed">{errorBanner}</span>
             <button
@@ -174,23 +158,23 @@ export function ManuscriptView({
           </div>
         )}
 
-        {/* Empty Scene Invitation */}
+        {/* Quiet Blank-Page Prompt */}
         {messages.length === 0 && !isStreaming && (
-          <div className="py-16 text-center space-y-3">
+          <div className="py-16 text-center space-y-2.5">
             <p
               className="font-display text-2xl italic"
               style={{ color: "var(--ink-secondary)" }}
             >
-              The room is still. Write the opening beat.
+              The room is quiet.
             </p>
-            <p className="text-xs max-w-sm mx-auto leading-relaxed" style={{ color: "var(--ink-muted)" }}>
-              Type an action, line of dialogue, or quiet detail below. Rudy will continue in your chosen voice without speaking for your protagonist.
+            <p className="text-xs max-w-xs mx-auto leading-relaxed" style={{ color: "var(--ink-muted)" }}>
+              Write the opening line or gesture below.
             </p>
           </div>
         )}
 
-        {/* Continuous Literary Passages */}
-        <div className="space-y-9">
+        {/* Unbroken Literary Manuscript Flow — Zero Chatbot Labels */}
+        <div className="space-y-8">
           {messages.map((msg) => {
             const isUser = msg.role === "user";
             const isEditing = editingId === msg.id;
@@ -205,107 +189,94 @@ export function ManuscriptView({
                   isUser
                     ? {
                         paddingLeft: "1.25rem",
-                        borderLeft: "2px solid var(--border-accent)",
+                        borderLeft: "1.5px solid var(--border-strong)",
                       }
                     : undefined
                 }
               >
-                {/* Quiet Metadata Header */}
-                <div className="flex items-center justify-between mb-2 h-5">
-                  <div className="flex items-center gap-2 font-mono-meta text-[10px] uppercase tracking-[0.16em]">
-                    <span style={{ color: isUser ? "var(--accent)" : "var(--ink-muted)" }}>
-                      {isUser ? story.protagonist_name || "You" : "Continuation"}
-                    </span>
-                    {!isUser && msg.provider && (
-                      <span style={{ color: "var(--ink-muted)" }}>
-                        · {msg.provider === "gemini" ? "Gemini" : "Local"}
-                        {msg.model ? ` (${msg.model.split(":")[0]})` : ""}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Hover Actions + Branch Switcher */}
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    {siblings.length > 1 && (
-                      <div
-                        className="flex items-center gap-0.5 mr-1.5 font-mono-meta text-[10px]"
-                        style={{ color: "var(--ink-muted)" }}
-                      >
-                        <button
-                          type="button"
-                          disabled={sibIdx <= 0}
-                          onClick={() => onSwitchBranch(siblings[sibIdx - 1])}
-                          className="p-0.5 disabled:opacity-30 cursor-pointer"
-                          title="Previous take"
-                        >
-                          <ChevronLeft size={12} />
-                        </button>
-                        <span>
-                          {sibIdx + 1}/{siblings.length}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={sibIdx >= siblings.length - 1}
-                          onClick={() => onSwitchBranch(siblings[sibIdx + 1])}
-                          className="p-0.5 disabled:opacity-30 cursor-pointer"
-                          title="Next take"
-                        >
-                          <ChevronRight size={12} />
-                        </button>
-                      </div>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => startEdit(msg)}
-                      title="Edit passage"
-                      className="p-1 rounded transition-colors cursor-pointer"
+                {/* Invisible until hover: quiet edit / alternate-take / branch controls */}
+                <div
+                  className="absolute -top-3 right-0 flex items-center gap-0.5 px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity polaroid-card"
+                  style={{ zIndex: 5 }}
+                >
+                  {siblings.length > 1 && (
+                    <div
+                      className="flex items-center gap-0.5 mr-1 font-mono-meta text-[10px]"
                       style={{ color: "var(--ink-muted)" }}
                     >
-                      <Pencil size={12} />
-                    </button>
-
-                    {!isUser && (
                       <button
                         type="button"
-                        disabled={isStreaming}
-                        onClick={() => onRegenerateMessage(msg.id)}
-                        title="Write alternate take (creates branch)"
-                        className="p-1 rounded transition-colors cursor-pointer disabled:opacity-30"
-                        style={{ color: "var(--ink-muted)" }}
+                        disabled={sibIdx <= 0}
+                        onClick={() => onSwitchBranch(siblings[sibIdx - 1])}
+                        className="p-0.5 disabled:opacity-30 cursor-pointer"
+                        title="Previous take"
                       >
-                        <RotateCcw size={12} />
+                        <ChevronLeft size={11} />
                       </button>
-                    )}
+                      <span>
+                        {sibIdx + 1}/{siblings.length}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={sibIdx >= siblings.length - 1}
+                        onClick={() => onSwitchBranch(siblings[sibIdx + 1])}
+                        className="p-0.5 disabled:opacity-30 cursor-pointer"
+                        title="Next take"
+                      >
+                        <ChevronRight size={11} />
+                      </button>
+                    </div>
+                  )}
 
+                  <button
+                    type="button"
+                    onClick={() => startEdit(msg)}
+                    title="Edit"
+                    className="p-1 rounded cursor-pointer"
+                    style={{ color: "var(--ink-muted)" }}
+                  >
+                    <Pencil size={11} />
+                  </button>
+
+                  {!isUser && (
                     <button
                       type="button"
                       disabled={isStreaming}
-                      onClick={() => {
-                        if (window.confirm("Remove this passage and any turns beneath it?")) {
-                          onDeleteMessage(msg.id);
-                        }
-                      }}
-                      title="Delete passage"
-                      className="p-1 rounded transition-colors cursor-pointer disabled:opacity-30"
+                      onClick={() => onRegenerateMessage(msg.id)}
+                      title="Try another take"
+                      className="p-1 rounded cursor-pointer disabled:opacity-30"
                       style={{ color: "var(--ink-muted)" }}
                     >
-                      <Trash2 size={12} />
+                      <RotateCcw size={11} />
                     </button>
-                  </div>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={isStreaming}
+                    onClick={() => {
+                      if (window.confirm("Remove this passage and any turns beneath it?")) {
+                        onDeleteMessage(msg.id);
+                      }
+                    }}
+                    title="Delete"
+                    className="p-1 rounded cursor-pointer disabled:opacity-30"
+                    style={{ color: "var(--ink-muted)" }}
+                  >
+                    <Trash2 size={11} />
+                  </button>
                 </div>
 
-                {/* Passage Content or Inline Editor */}
                 {isEditing ? (
                   <div className="space-y-2.5">
                     <textarea
                       value={editDraft}
                       onChange={(e) => setEditDraft(e.target.value)}
                       rows={Math.max(3, Math.min(14, editDraft.split("\n").length + 2))}
-                      className="w-full rounded-md px-3.5 py-3 manuscript-prose focus:outline-none resize-y"
+                      className="w-full rounded px-3.5 py-3 manuscript-prose focus:outline-none resize-y"
                       style={{
-                        background: "var(--bg-surface-solid)",
-                        border: "1px solid var(--border-accent)",
+                        background: "var(--bg-polaroid)",
+                        border: "1px solid var(--border-strong)",
                       }}
                     />
                     <div className="flex items-center gap-2 justify-end">
@@ -320,14 +291,10 @@ export function ManuscriptView({
                       <button
                         type="button"
                         onClick={() => commitEdit(msg.id)}
-                        className="flex items-center gap-1 px-3 py-1 rounded text-xs font-medium cursor-pointer"
-                        style={{
-                          background: "var(--accent)",
-                          color: "#111113",
-                        }}
+                        className="flex items-center gap-1 px-3 py-1 rounded text-xs font-medium cursor-pointer btn-mono-primary"
                       >
                         <Check size={12} />
-                        Save Edit
+                        Save
                       </button>
                     </div>
                   </div>
@@ -349,11 +316,6 @@ export function ManuscriptView({
           {/* Active Streaming Passage */}
           {isStreaming && (
             <section className="animate-passage">
-              <div className="flex items-center gap-2 mb-2 font-mono-meta text-[10px] uppercase tracking-[0.16em]">
-                <span style={{ color: "var(--accent)" }}>
-                  Writing · {streamingProvider === "gemini" ? "Gemini" : "Local"}
-                </span>
-              </div>
               <div className="manuscript-prose">
                 {streamingText ? (
                   <>
@@ -362,7 +324,7 @@ export function ManuscriptView({
                   </>
                 ) : (
                   <p className="italic" style={{ color: "var(--ink-muted)" }}>
-                    Listening to the scene<span className="streaming-cursor" />
+                    …<span className="streaming-cursor" />
                   </p>
                 )}
               </div>

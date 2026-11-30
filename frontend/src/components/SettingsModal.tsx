@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Check, Cpu, Download, RefreshCw, Sparkles, X } from "lucide-react";
+import { Check, Download, RefreshCw, X } from "lucide-react";
 import { api } from "../api/client";
-import type { SettingsPayload, Story } from "../types";
+import type { SettingsPayload, Story, SystemTelemetry } from "../types";
 
 interface SettingsModalProps {
   data: SettingsPayload;
+  telemetry: SystemTelemetry | null;
   activeStory: Story | null;
   onUpdated: (next: SettingsPayload) => void;
   onClose: () => void;
@@ -17,6 +18,7 @@ const fieldStyle: React.CSSProperties = {
 
 export function SettingsModal({
   data,
+  telemetry,
   activeStory,
   onUpdated,
   onClose,
@@ -94,14 +96,14 @@ export function SettingsModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(0, 0, 0, 0.6)", backdropFilter: "blur(6px)" }}
+      style={{ background: "rgba(0, 0, 0, 0.62)", backdropFilter: "blur(6px)" }}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[88vh] rounded-xl flex flex-col overflow-hidden"
+        className="w-full max-w-2xl max-h-[88vh] rounded-lg flex flex-col overflow-hidden polaroid-card"
         style={{
           background: "var(--bg-surface-solid)",
-          border: "1px solid var(--border-strong)",
+          borderColor: "var(--border-strong)",
           boxShadow: "var(--shadow-float)",
         }}
         onClick={(e) => e.stopPropagation()}
@@ -111,9 +113,9 @@ export function SettingsModal({
           style={{ borderBottom: "1px solid var(--border-hairline)" }}
         >
           <div>
-            <h2 className="font-display text-2xl italic font-normal">Engine & Models</h2>
+            <h2 className="font-display text-2xl italic font-normal">Settings</h2>
             <p className="text-xs mt-0.5" style={{ color: "var(--ink-muted)" }}>
-              Local Ollama inference + optional Gemini API boost. Your story database stays 100% local.
+              Models, prose sampling, and local archive backups.
             </p>
           </div>
           <button
@@ -130,21 +132,15 @@ export function SettingsModal({
           {/* LOCAL OLLAMA */}
           <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Cpu size={14} style={{ color: "var(--accent)" }} />
+              <div className="flex items-center gap-2.5">
                 <span className="font-mono-meta text-[11px] uppercase tracking-[0.16em]">
-                  Local Inference (Ollama)
+                  Local Model (Ollama)
                 </span>
                 <span
-                  className="font-mono-meta text-[10px] px-1.5 py-0.5 rounded"
-                  style={{
-                    background: data.ollama.reachable
-                      ? "rgba(134, 167, 137, 0.16)"
-                      : "rgba(201, 111, 107, 0.16)",
-                    color: data.ollama.reachable ? "var(--success)" : "var(--danger)",
-                  }}
+                  className="font-mono-meta text-[10px]"
+                  style={{ color: data.ollama.reachable ? "var(--ink-secondary)" : "var(--ink-muted)" }}
                 >
-                  {data.ollama.reachable ? "Connected" : "Offline"}
+                  · {data.ollama.reachable ? "connected" : "offline"}
                 </span>
               </div>
               <button
@@ -161,18 +157,18 @@ export function SettingsModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-                  Ollama Server URL
+                  Ollama URL
                 </label>
                 <input
                   value={ollamaUrl}
                   onChange={(e) => setOllamaUrl(e.target.value)}
-                  className="w-full px-3 py-2 rounded-md text-xs font-mono-meta focus:outline-none"
+                  className="w-full px-3 py-2 rounded text-xs font-mono-meta focus:outline-none"
                   style={fieldStyle}
                 />
               </div>
               <div>
                 <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-                  Local Context Budget (RTX 4070 8GB: 4096–8192)
+                  Local Context Tokens
                 </label>
                 <input
                   type="number"
@@ -181,7 +177,7 @@ export function SettingsModal({
                   step={512}
                   value={ollamaCtx}
                   onChange={(e) => setOllamaCtx(e.target.value)}
-                  className="w-full px-3 py-2 rounded-md text-xs font-mono-meta focus:outline-none"
+                  className="w-full px-3 py-2 rounded text-xs font-mono-meta focus:outline-none"
                   style={fieldStyle}
                 />
               </div>
@@ -189,16 +185,16 @@ export function SettingsModal({
 
             <div>
               <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-                Local Writing Model
+                Active Local Model
               </label>
               {data.ollama.models.length > 0 ? (
                 <select
                   value={ollamaModel}
                   onChange={(e) => setOllamaModel(e.target.value)}
-                  className="w-full px-3 py-2 rounded-md text-xs focus:outline-none"
+                  className="w-full px-3 py-2 rounded text-xs focus:outline-none"
                   style={fieldStyle}
                 >
-                  <option value="">Select an installed Ollama model…</option>
+                  <option value="">Select an installed model…</option>
                   {data.ollama.models.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.label} {m.meta ? `(${m.meta})` : ""}
@@ -210,7 +206,7 @@ export function SettingsModal({
                   value={ollamaModel}
                   onChange={(e) => setOllamaModel(e.target.value)}
                   placeholder="Start Ollama and pull a model (e.g. ollama pull gemma4:e4b)"
-                  className="w-full px-3 py-2 rounded-md text-xs font-mono-meta focus:outline-none"
+                  className="w-full px-3 py-2 rounded text-xs font-mono-meta focus:outline-none"
                   style={fieldStyle}
                 />
               )}
@@ -222,20 +218,13 @@ export function SettingsModal({
             className="space-y-3 pt-4"
             style={{ borderTop: "1px solid var(--border-hairline)" }}
           >
-            <div className="flex items-center gap-2">
-              <Sparkles size={14} style={{ color: "var(--accent)" }} />
+            <div className="flex items-center gap-2.5">
               <span className="font-mono-meta text-[11px] uppercase tracking-[0.16em]">
-                Optional Cloud Boost (Gemini API)
+                Gemini API (Optional)
               </span>
               {s.has_gemini_key && (
-                <span
-                  className="font-mono-meta text-[10px] px-1.5 py-0.5 rounded"
-                  style={{
-                    background: "var(--accent-soft)",
-                    color: "var(--accent)",
-                  }}
-                >
-                  Key Saved ({s.gemini_api_key_masked})
+                <span className="font-mono-meta text-[10px]" style={{ color: "var(--ink-muted)" }}>
+                  · saved ({s.gemini_api_key_masked})
                 </span>
               )}
             </div>
@@ -243,7 +232,7 @@ export function SettingsModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-                  Gemini API Key (Stored Locally Only)
+                  API Key
                 </label>
                 <div className="flex gap-1.5">
                   <input
@@ -251,14 +240,14 @@ export function SettingsModal({
                     value={geminiKey}
                     onChange={(e) => setGeminiKey(e.target.value)}
                     placeholder={s.has_gemini_key ? "Enter new key to replace…" : "AIza…"}
-                    className="flex-1 px-3 py-2 rounded-md text-xs font-mono-meta focus:outline-none"
+                    className="flex-1 px-3 py-2 rounded text-xs font-mono-meta focus:outline-none"
                     style={fieldStyle}
                   />
                   {s.has_gemini_key && (
                     <button
                       type="button"
                       onClick={handleClearGeminiKey}
-                      className="px-2.5 py-1 rounded-md text-[11px] cursor-pointer"
+                      className="px-2.5 py-1 rounded text-[11px] cursor-pointer"
                       style={{ color: "var(--danger)", border: "1px solid var(--border-hairline)" }}
                     >
                       Clear
@@ -269,7 +258,7 @@ export function SettingsModal({
 
               <div>
                 <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-                  Gemini Context Budget
+                  Gemini Context Tokens
                 </label>
                 <input
                   type="number"
@@ -278,7 +267,7 @@ export function SettingsModal({
                   step={2000}
                   value={geminiCtx}
                   onChange={(e) => setGeminiCtx(e.target.value)}
-                  className="w-full px-3 py-2 rounded-md text-xs font-mono-meta focus:outline-none"
+                  className="w-full px-3 py-2 rounded text-xs font-mono-meta focus:outline-none"
                   style={fieldStyle}
                 />
               </div>
@@ -291,7 +280,7 @@ export function SettingsModal({
               <select
                 value={geminiModel}
                 onChange={(e) => setGeminiModel(e.target.value)}
-                className="w-full px-3 py-2 rounded-md text-xs focus:outline-none"
+                className="w-full px-3 py-2 rounded text-xs focus:outline-none"
                 style={fieldStyle}
               >
                 {data.gemini.models.map((m) => (
@@ -309,14 +298,14 @@ export function SettingsModal({
             style={{ borderTop: "1px solid var(--border-hairline)" }}
           >
             <div className="font-mono-meta text-[11px] uppercase tracking-[0.16em]">
-              Prose Sampling
+              Sampling
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
                 { label: "Temperature", value: temperature, set: setTemperature, step: "0.02" },
                 { label: "Top-P", value: topP, set: setTopP, step: "0.02" },
                 { label: "Repeat Penalty", value: repeatPenalty, set: setRepeatPenalty, step: "0.02" },
-                { label: "Max Output Tok", value: maxOutput, set: setMaxOutput, step: "50" },
+                { label: "Max Tokens", value: maxOutput, set: setMaxOutput, step: "50" },
               ].map((item) => (
                 <div key={item.label}>
                   <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
@@ -327,7 +316,7 @@ export function SettingsModal({
                     step={item.step}
                     value={item.value}
                     onChange={(e) => item.set(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-md text-xs font-mono-meta focus:outline-none"
+                    className="w-full px-2.5 py-1.5 rounded text-xs font-mono-meta focus:outline-none"
                     style={fieldStyle}
                   />
                 </div>
@@ -335,41 +324,58 @@ export function SettingsModal({
             </div>
           </section>
 
-          {/* BACKUP & DATABASE */}
+          {/* HARDWARE & VAULT (quietly tucked into Settings) */}
           <section
-            className="pt-4 flex flex-wrap items-center justify-between gap-3"
+            className="pt-4 space-y-3"
             style={{ borderTop: "1px solid var(--border-hairline)" }}
           >
-            <div className="min-w-0">
-              <div className="font-mono-meta text-[10px] uppercase tracking-wider" style={{ color: "var(--ink-muted)" }}>
-                Local SQLite Vault
+            {telemetry && (
+              <div className="flex flex-wrap gap-x-6 gap-y-1 font-mono-meta text-[10px]" style={{ color: "var(--ink-muted)" }}>
+                {telemetry.gpu_name && telemetry.vram_total_mb && (
+                  <span>
+                    {telemetry.gpu_name.replace("NVIDIA GeForce ", "")}: {telemetry.vram_used_mb} /{" "}
+                    {telemetry.vram_total_mb} MiB VRAM
+                  </span>
+                )}
+                <span>
+                  RAM: {(telemetry.ram_used_mb / 1024).toFixed(1)} /{" "}
+                  {(telemetry.ram_total_mb / 1024).toFixed(1)} GB ({telemetry.ram_percent}%)
+                </span>
               </div>
-              <div className="font-mono-meta text-[11px] truncate max-w-sm mt-0.5" style={{ color: "var(--ink-secondary)" }}>
-                {data.db_path}
-              </div>
-            </div>
-            {activeStory && (
-              <button
-                type="button"
-                onClick={handleExportStory}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs cursor-pointer"
-                style={{ border: "1px solid var(--border-strong)", color: "var(--ink-primary)" }}
-              >
-                <Download size={12} /> Export Story JSON
-              </button>
             )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-mono-meta text-[10px] uppercase tracking-wider" style={{ color: "var(--ink-muted)" }}>
+                  Archive File
+                </div>
+                <div className="font-mono-meta text-[11px] truncate max-w-sm mt-0.5" style={{ color: "var(--ink-secondary)" }}>
+                  {data.db_path}
+                </div>
+              </div>
+              {activeStory && (
+                <button
+                  type="button"
+                  onClick={handleExportStory}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs cursor-pointer"
+                  style={{ border: "1px solid var(--border-strong)", color: "var(--ink-primary)" }}
+                >
+                  <Download size={12} /> Export JSON
+                </button>
+              )}
+            </div>
           </section>
 
           <div className="flex items-center justify-end gap-3 pt-2">
             {savedToast && (
-              <span className="flex items-center gap-1 text-xs" style={{ color: "var(--success)" }}>
+              <span className="flex items-center gap-1 text-xs" style={{ color: "var(--ink-secondary)" }}>
                 <Check size={13} /> Saved
               </span>
             )}
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 rounded-md text-xs cursor-pointer"
+              className="px-3.5 py-2 rounded text-xs cursor-pointer"
               style={{ color: "var(--ink-secondary)" }}
             >
               Close
@@ -377,10 +383,9 @@ export function SettingsModal({
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 rounded-md text-xs font-medium cursor-pointer disabled:opacity-40"
-              style={{ background: "var(--accent)", color: "#111113" }}
+              className="px-4 py-2 rounded text-xs font-medium cursor-pointer disabled:opacity-40 btn-mono-primary"
             >
-              {saving ? "Saving…" : "Save Settings"}
+              {saving ? "Saving…" : "Save"}
             </button>
           </div>
         </form>

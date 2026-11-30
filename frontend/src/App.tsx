@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Settings, Sparkles } from "lucide-react";
+import { Plus, Settings } from "lucide-react";
 import { api, streamRegenerateMessage, streamSendMessage } from "./api/client";
 import { CommitSceneModal } from "./components/CommitSceneModal";
 import { Composer } from "./components/Composer";
@@ -78,7 +78,6 @@ export default function App() {
   const [commitModalOpen, setCommitModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  // Sync theme attribute
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem("rudy-theme", theme);
@@ -121,7 +120,6 @@ export default function App() {
     setActiveSceneId(nextSceneId);
   }, []);
 
-  // Wait for FastAPI backend on startup (crucial in Tauri desktop mode)
   useEffect(() => {
     let cancelled = false;
     async function boot() {
@@ -156,19 +154,15 @@ export default function App() {
     };
   }, [loadStoryBundle]);
 
-  // Periodic calm GPU/RAM telemetry polling
+  // Refresh telemetry only while Settings is open so writing stays quiet
   useEffect(() => {
-    if (!backendReady) return;
-    const timer = setInterval(() => {
-      api
-        .getTelemetry()
-        .then(setTelemetry)
-        .catch(() => {});
-    }, 6000);
-    return () => clearInterval(timer);
-  }, [backendReady]);
+    if (!backendReady || !settingsOpen) return;
+    api
+      .getTelemetry()
+      .then(setTelemetry)
+      .catch(() => {});
+  }, [backendReady, settingsOpen]);
 
-  // Load messages when active scene changes
   const refreshMessages = useCallback(async (sceneId: string) => {
     const list = await api.listMessages(sceneId);
     setMessages(list);
@@ -189,20 +183,18 @@ export default function App() {
       const prev = await api.previewContext(activeSceneId, draft, provider);
       setContextPreview(prev);
     } catch {
-      // ignore transient preview errors
+      // ignore transient errors
     }
   }, [activeSceneId, draft, provider]);
 
-  // Debounced live context compiler preview
   useEffect(() => {
-    if (!activeSceneId) return;
+    if (!activeSceneId || !rightOpen) return;
     const handle = setTimeout(() => {
       refreshContextPreview();
     }, 280);
     return () => clearTimeout(handle);
-  }, [activeSceneId, provider, draft, scenes, characters, places, lore, messages.length, refreshContextPreview]);
+  }, [activeSceneId, rightOpen, provider, draft, scenes, characters, places, lore, messages.length, refreshContextPreview]);
 
-  // Handlers
   const handleSelectStory = async (storyId: string) => {
     setActiveStoryId(storyId);
     await loadStoryBundle(storyId);
@@ -262,7 +254,6 @@ export default function App() {
     setIsStreaming(true);
     setStreamingText("");
 
-    // Optimistically show the user's beat right away
     const tempUserId = `temp-${Date.now()}`;
     const optimisticUser: Message = {
       id: tempUserId,
@@ -309,7 +300,7 @@ export default function App() {
       );
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
-        setErrorBanner(err instanceof Error ? err.message : "Failed to reach Rudy backend");
+        setErrorBanner(err instanceof Error ? err.message : "Could not connect");
       }
       setIsStreaming(false);
       setStreamingText("");
@@ -359,7 +350,7 @@ export default function App() {
       );
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
-        setErrorBanner(err instanceof Error ? err.message : "Regeneration failed");
+        setErrorBanner(err instanceof Error ? err.message : "Could not rewrite passage");
       }
       setIsStreaming(false);
       setStreamingText("");
@@ -385,18 +376,11 @@ export default function App() {
     setMessages(nextChain);
   };
 
-  // Boot splash while local Python sidecar wakes up (~0.4s)
   if (!backendReady) {
     return (
       <div className="h-full w-full rudy-atmosphere rudy-grain flex items-center justify-center">
-        <div className="text-center space-y-2.5 animate-passage">
+        <div className="text-center space-y-2 animate-passage">
           <div className="font-display text-5xl italic font-normal tracking-wide">rudy</div>
-          <div
-            className="font-mono-meta text-[11px] uppercase tracking-[0.24em]"
-            style={{ color: "var(--ink-muted)" }}
-          >
-            waking local story engine…
-          </div>
         </div>
       </div>
     );
@@ -417,7 +401,6 @@ export default function App() {
         onToggleFocus={() => setFocusMode((v) => !v)}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenStoryStyle={() => setStoryModalMode("edit")}
-        contextPreview={contextPreview}
       />
 
       <div className="flex-1 flex min-h-0 overflow-hidden relative">
@@ -443,55 +426,46 @@ export default function App() {
           />
         )}
 
-        {/* Center Stage: Either First-Run Welcome or Manuscript */}
         <main className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
           {!activeStory ? (
             <div className="flex-1 flex items-center justify-center px-6">
-              <div className="max-w-md text-center space-y-6 animate-passage">
-                <div className="space-y-2">
-                  <div
-                    className="font-mono-meta text-[10px] uppercase tracking-[0.26em]"
-                    style={{ color: "var(--accent)" }}
-                  >
-                    Local-First Storytelling Engine
-                  </div>
-                  <h1 className="font-display text-5xl italic font-normal">
-                    Begin a universe.
+              {/* Quiet Polaroid Frame Welcome */}
+              <div className="max-w-sm w-full p-8 pb-7 rounded polaroid-card text-center space-y-6 animate-passage">
+                <div
+                  className="py-10 px-4 rounded-sm flex flex-col items-center justify-center space-y-2"
+                  style={{
+                    background: "var(--bg-canvas)",
+                    border: "1px solid var(--border-hairline)",
+                  }}
+                >
+                  <h1 className="font-display text-5xl italic font-normal tracking-wide">
+                    rudy
                   </h1>
+                  <p className="font-prose italic text-sm" style={{ color: "var(--ink-secondary)" }}>
+                    A quiet place for stories that remember.
+                  </p>
                 </div>
-                <p className="text-sm leading-relaxed" style={{ color: "var(--ink-secondary)" }}>
-                  Your characters, places, and approved canon live in a private local vault on this laptop—never lost to a forced chat reset. Write offline with Ollama, or tap Gemini whenever a scene calls for extra depth.
-                </p>
-                <div className="flex items-center justify-center gap-3 pt-1">
+
+                <div className="flex items-center justify-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => setStoryModalMode("new")}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-medium cursor-pointer"
-                    style={{ background: "var(--accent)", color: "#111113" }}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded text-xs font-medium cursor-pointer btn-mono-primary"
                   >
-                    <Plus size={14} /> Create First Story
+                    <Plus size={13} /> Begin a Story
                   </button>
                   <button
                     type="button"
                     onClick={() => setSettingsOpen(true)}
-                    className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs cursor-pointer"
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded text-xs cursor-pointer"
                     style={{
                       border: "1px solid var(--border-strong)",
                       color: "var(--ink-secondary)",
                     }}
                   >
-                    <Settings size={13} /> Configure Models
+                    <Settings size={12} /> Settings
                   </button>
                 </div>
-                {settingsData && !settingsData.ollama.reachable && !settingsData.gemini.configured && (
-                  <p
-                    className="text-[11px] font-mono-meta flex items-center justify-center gap-1.5"
-                    style={{ color: "var(--ink-muted)" }}
-                  >
-                    <Sparkles size={11} style={{ color: "var(--accent)" }} />
-                    Start Ollama or add a Gemini API key in Settings to begin generating.
-                  </p>
-                )}
               </div>
             </div>
           ) : (
@@ -504,7 +478,6 @@ export default function App() {
                 messages={messages}
                 streamingText={streamingText}
                 isStreaming={isStreaming}
-                streamingProvider={provider}
                 errorBanner={errorBanner}
                 onDismissError={() => setErrorBanner(null)}
                 onEditMessage={handleEditMessage}
@@ -523,8 +496,6 @@ export default function App() {
                 disabled={!activeScene}
                 provider={provider}
                 onChangeProvider={setProvider}
-                localModelLabel={settingsData?.settings.ollama_model || ""}
-                geminiModelLabel={settingsData?.settings.gemini_model || "gemini-2.5-flash"}
                 geminiConfigured={Boolean(settingsData?.gemini.configured)}
                 onOpenCommitModal={() => setCommitModalOpen(true)}
                 canCommit={messages.length > 0}
@@ -539,7 +510,6 @@ export default function App() {
             characters={characters}
             places={places}
             contextPreview={contextPreview}
-            telemetry={telemetry}
             onUpdateScene={handleUpdateScene}
             onRefreshPreview={refreshContextPreview}
           />
@@ -655,6 +625,7 @@ export default function App() {
       {settingsOpen && settingsData && (
         <SettingsModal
           data={settingsData}
+          telemetry={telemetry}
           activeStory={activeStory}
           onUpdated={setSettingsData}
           onClose={() => setSettingsOpen(false)}

@@ -1,16 +1,5 @@
 import { useState } from "react";
-import {
-  BookOpen,
-  Check,
-  Compass,
-  Feather,
-  MapPin,
-  Pin,
-  Plus,
-  Sparkles,
-  Trash2,
-  User,
-} from "lucide-react";
+import { BookOpen, Check, Compass, Feather, MapPin, Pin, Plus, Trash2, User } from "lucide-react";
 import type { Character, LoreEntry, Place, Scene, Story } from "../types";
 
 type RailTab = "scenes" | "cast" | "places" | "lore";
@@ -61,13 +50,13 @@ export function LeftRail({
 
   return (
     <aside
-      className="w-[272px] shrink-0 h-full flex flex-col select-none z-10"
+      className="w-[268px] shrink-0 h-full flex flex-col select-none z-10"
       style={{
         borderRight: "1px solid var(--border-hairline)",
         background: "var(--bg-elevated)",
       }}
     >
-      {/* Story Selector Header */}
+      {/* Story Selector */}
       <div
         className="px-4 py-3.5"
         style={{ borderBottom: "1px solid var(--border-hairline)" }}
@@ -77,14 +66,14 @@ export function LeftRail({
             className="font-mono-meta text-[10px] uppercase tracking-[0.18em]"
             style={{ color: "var(--ink-muted)" }}
           >
-            Universe
+            Notebook
           </span>
           <button
             type="button"
             onClick={onNewStory}
             className="flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded transition-colors cursor-pointer"
-            style={{ color: "var(--accent)" }}
-            title="Create new story universe"
+            style={{ color: "var(--ink-secondary)" }}
+            title="Begin a new story"
           >
             <Plus size={12} />
             <span>New</span>
@@ -94,25 +83,18 @@ export function LeftRail({
         <button
           type="button"
           onClick={() => setStoriesOpen((v) => !v)}
-          className="w-full text-left flex items-center justify-between py-1.5 px-2.5 rounded-md transition-colors cursor-pointer"
-          style={{
-            background: "var(--bg-hover)",
-            border: "1px solid var(--border-hairline)",
-          }}
+          className="w-full text-left flex items-center justify-between py-1.5 px-2.5 rounded polaroid-card cursor-pointer"
         >
-          <span className="font-display text-lg leading-tight truncate">
-            {activeStory ? activeStory.title : "Select a story…"}
+          <span className="font-display text-lg italic leading-tight truncate">
+            {activeStory ? activeStory.title : "Choose a story…"}
           </span>
-          <BookOpen size={14} style={{ color: "var(--ink-muted)" }} className="shrink-0 ml-2" />
+          <BookOpen size={13} style={{ color: "var(--ink-muted)" }} className="shrink-0 ml-2" />
         </button>
 
         {storiesOpen && (
           <div
-            className="mt-2 rounded-md overflow-hidden max-h-52 overflow-y-auto"
-            style={{
-              background: "var(--bg-surface-solid)",
-              border: "1px solid var(--border-strong)",
-            }}
+            className="mt-2 rounded overflow-hidden max-h-52 overflow-y-auto polaroid-card"
+            style={{ borderColor: "var(--border-strong)" }}
           >
             {stories.length === 0 ? (
               <div className="px-3 py-2.5 text-xs" style={{ color: "var(--ink-muted)" }}>
@@ -136,9 +118,9 @@ export function LeftRail({
                     }}
                     className="flex-1 text-left truncate cursor-pointer"
                   >
-                    <div className="font-medium truncate">{s.title}</div>
+                    <div className="font-display text-base italic truncate">{s.title}</div>
                     <div
-                      className="font-mono-meta text-[10px] mt-0.5"
+                      className="font-mono-meta text-[10px]"
                       style={{ color: "var(--ink-muted)" }}
                     >
                       {s.scene_count ?? 0} scenes · {s.character_count ?? 0} cast
@@ -167,7 +149,7 @@ export function LeftRail({
         )}
       </div>
 
-      {/* Section Tabs */}
+      {/* Quiet Section Tabs */}
       <div
         className="grid grid-cols-4 px-2 py-2 gap-1"
         style={{ borderBottom: "1px solid var(--border-hairline)" }}
@@ -177,7 +159,7 @@ export function LeftRail({
             { id: "scenes", label: "Scenes", icon: Feather },
             { id: "cast", label: "Cast", icon: User },
             { id: "places", label: "Places", icon: MapPin },
-            { id: "lore", label: "Lore", icon: Compass },
+            { id: "lore", label: "Notes", icon: Compass },
           ] as const
         ).map(({ id, label, icon: Icon }) => {
           const active = tab === id;
@@ -186,24 +168,24 @@ export function LeftRail({
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className="flex flex-col items-center gap-1 py-1.5 rounded-md text-[10px] font-mono-meta uppercase tracking-wider transition-colors cursor-pointer"
+              className="flex flex-col items-center gap-1 py-1.5 rounded text-[10px] font-mono-meta uppercase tracking-wider transition-colors cursor-pointer"
               style={{
                 background: active ? "var(--bg-active)" : "transparent",
-                color: active ? "var(--accent)" : "var(--ink-muted)",
+                color: active ? "var(--ink-primary)" : "var(--ink-muted)",
               }}
             >
-              <Icon size={13} strokeWidth={1.6} />
+              <Icon size={12} strokeWidth={1.5} />
               <span>{label}</span>
             </button>
           );
         })}
       </div>
 
-      {/* Tab Body */}
-      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2">
+      {/* Polaroid Index Body */}
+      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
         {!activeStory ? (
-          <div className="text-xs px-2 py-6 text-center" style={{ color: "var(--ink-muted)" }}>
-            Create a story universe to begin.
+          <div className="text-xs px-2 py-8 text-center" style={{ color: "var(--ink-muted)" }}>
+            Open or create a story to begin.
           </div>
         ) : tab === "scenes" ? (
           <>
@@ -212,13 +194,13 @@ export function LeftRail({
                 className="font-mono-meta text-[10px] uppercase tracking-[0.16em]"
                 style={{ color: "var(--ink-muted)" }}
               >
-                Timeline ({scenes.length})
+                Frames ({scenes.length})
               </span>
               <button
                 type="button"
                 onClick={onNewScene}
                 className="flex items-center gap-1 text-[11px] cursor-pointer"
-                style={{ color: "var(--accent)" }}
+                style={{ color: "var(--ink-secondary)" }}
               >
                 <Plus size={12} /> Scene
               </button>
@@ -230,32 +212,30 @@ export function LeftRail({
                   key={sc.id}
                   type="button"
                   onClick={() => onSelectScene(sc.id)}
-                  className="w-full text-left px-3 py-2.5 rounded-md transition-colors cursor-pointer"
+                  className="w-full text-left px-3 py-2.5 rounded polaroid-card cursor-pointer"
                   style={{
-                    background: isSelected ? "var(--bg-active)" : "transparent",
-                    border: isSelected
-                      ? "1px solid var(--border-accent)"
-                      : "1px solid transparent",
+                    borderColor: isSelected ? "var(--border-accent)" : undefined,
+                    background: isSelected ? "var(--bg-active)" : undefined,
                   }}
                 >
                   <div className="flex items-center justify-between">
                     <span
-                      className="font-mono-meta text-[10px] uppercase tracking-[0.14em]"
-                      style={{ color: isSelected ? "var(--accent)" : "var(--ink-muted)" }}
+                      className="font-mono-meta text-[10px] tracking-[0.14em]"
+                      style={{ color: isSelected ? "var(--ink-primary)" : "var(--ink-muted)" }}
                     >
-                      SC {String(sc.scene_number).padStart(2, "0")}
+                      {String(sc.scene_number).padStart(2, "0")}
                     </span>
-                    <span
-                      className="font-mono-meta text-[9px] uppercase tracking-wider"
-                      style={{
-                        color: sc.status === "committed" ? "var(--success)" : "var(--ink-muted)",
-                      }}
-                    >
-                      {sc.status === "committed" ? "archived" : "live"}
-                    </span>
+                    {sc.status === "committed" && (
+                      <span
+                        className="font-mono-meta text-[9px] uppercase tracking-wider"
+                        style={{ color: "var(--ink-muted)" }}
+                      >
+                        archived
+                      </span>
+                    )}
                   </div>
                   <div
-                    className="text-sm mt-0.5 truncate"
+                    className="font-display text-[1.05rem] italic mt-0.5 truncate"
                     style={{ color: isSelected ? "var(--ink-primary)" : "var(--ink-secondary)" }}
                   >
                     {sc.title}
@@ -282,14 +262,14 @@ export function LeftRail({
                 type="button"
                 onClick={() => onEditCharacter(null)}
                 className="flex items-center gap-1 text-[11px] cursor-pointer"
-                style={{ color: "var(--accent)" }}
+                style={{ color: "var(--ink-secondary)" }}
               >
                 <Plus size={12} /> Add
               </button>
             </div>
             {characters.length === 0 ? (
-              <p className="text-xs px-1 py-4 leading-relaxed" style={{ color: "var(--ink-muted)" }}>
-                Add characters with a permanent Core and evolving State. Toggle who is in the room per scene.
+              <p className="text-xs px-1 py-5 leading-relaxed" style={{ color: "var(--ink-muted)" }}>
+                Keep cards for the people in your story—who they are, and what they carry right now.
               </p>
             ) : (
               characters.map((ch) => {
@@ -297,23 +277,23 @@ export function LeftRail({
                 return (
                   <div
                     key={ch.id}
-                    className="px-3 py-2.5 rounded-md transition-colors"
+                    className="p-2.5 rounded polaroid-card"
                     style={{
-                      background: inScene ? "var(--bg-active)" : "var(--bg-hover)",
-                      border: inScene
-                        ? "1px solid var(--border-accent)"
-                        : "1px solid var(--border-hairline)",
+                      borderColor: inScene ? "var(--border-accent)" : undefined,
                     }}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    {/* Polaroid inner matte strip */}
+                    <div className="flex items-start justify-between gap-2">
                       <button
                         type="button"
                         onClick={() => onEditCharacter(ch)}
                         className="text-left flex-1 min-w-0 cursor-pointer"
                       >
-                        <div className="text-sm font-medium truncate">{ch.name}</div>
+                        <div className="font-display text-lg italic leading-snug truncate">
+                          {ch.name}
+                        </div>
                         <div
-                          className="font-mono-meta text-[10px] uppercase tracking-wider mt-0.5"
+                          className="font-mono-meta text-[9px] uppercase tracking-[0.14em]"
                           style={{ color: "var(--ink-muted)" }}
                         >
                           {ch.role}
@@ -324,23 +304,26 @@ export function LeftRail({
                         <button
                           type="button"
                           onClick={() => onToggleCharacterInScene(ch.id)}
-                          title={inScene ? "Remove from active scene" : "Bring into active scene"}
-                          className="px-2 py-1 rounded text-[10px] font-mono-meta uppercase tracking-wider flex items-center gap-1 cursor-pointer shrink-0"
+                          title={inScene ? "Remove from scene" : "Bring into scene"}
+                          className="px-2 py-0.5 rounded text-[9px] font-mono-meta uppercase tracking-wider flex items-center gap-1 cursor-pointer shrink-0"
                           style={{
-                            background: inScene ? "var(--accent-soft)" : "transparent",
-                            color: inScene ? "var(--accent)" : "var(--ink-muted)",
+                            background: inScene ? "var(--ink-primary)" : "transparent",
+                            color: inScene ? "var(--bg-canvas)" : "var(--ink-muted)",
                             border: "1px solid var(--border-hairline)",
                           }}
                         >
-                          {inScene && <Check size={10} />}
+                          {inScene && <Check size={9} />}
                           <span>{inScene ? "Here" : "Stage"}</span>
                         </button>
                       )}
                     </div>
                     {ch.dynamic_state && (
                       <p
-                        className="text-[11px] mt-1.5 line-clamp-2 leading-relaxed"
-                        style={{ color: "var(--ink-secondary)" }}
+                        className="text-[11px] mt-2 pt-2 line-clamp-2 leading-relaxed"
+                        style={{
+                          color: "var(--ink-secondary)",
+                          borderTop: "1px solid var(--border-hairline)",
+                        }}
                       >
                         {ch.dynamic_state}
                       </p>
@@ -363,14 +346,14 @@ export function LeftRail({
                 type="button"
                 onClick={() => onEditPlace(null)}
                 className="flex items-center gap-1 text-[11px] cursor-pointer"
-                style={{ color: "var(--accent)" }}
+                style={{ color: "var(--ink-secondary)" }}
               >
                 <Plus size={12} /> Add
               </button>
             </div>
             {places.length === 0 ? (
-              <p className="text-xs px-1 py-4 leading-relaxed" style={{ color: "var(--ink-muted)" }}>
-                Create rooms, streets, cities, or taverns so Rudy anchors every scene in sensory reality.
+              <p className="text-xs px-1 py-5 leading-relaxed" style={{ color: "var(--ink-muted)" }}>
+                Rooms, train platforms, late-night diners—anchor where a scene breathes.
               </p>
             ) : (
               places.map((pl) => {
@@ -378,21 +361,20 @@ export function LeftRail({
                 return (
                   <div
                     key={pl.id}
-                    className="px-3 py-2.5 rounded-md"
+                    className="p-2.5 rounded polaroid-card"
                     style={{
-                      background: isHere ? "var(--bg-active)" : "var(--bg-hover)",
-                      border: isHere
-                        ? "1px solid var(--border-accent)"
-                        : "1px solid var(--border-hairline)",
+                      borderColor: isHere ? "var(--border-accent)" : undefined,
                     }}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
                       <button
                         type="button"
                         onClick={() => onEditPlace(pl)}
                         className="text-left flex-1 min-w-0 cursor-pointer"
                       >
-                        <div className="text-sm font-medium truncate">{pl.name}</div>
+                        <div className="font-display text-lg italic leading-snug truncate">
+                          {pl.name}
+                        </div>
                         {pl.atmosphere && (
                           <div className="text-[11px] truncate mt-0.5" style={{ color: "var(--ink-muted)" }}>
                             {pl.atmosphere}
@@ -403,13 +385,14 @@ export function LeftRail({
                         <button
                           type="button"
                           onClick={() => onSetScenePlace(pl.id)}
-                          className="px-2 py-1 rounded text-[10px] font-mono-meta uppercase tracking-wider cursor-pointer shrink-0"
+                          className="px-2 py-0.5 rounded text-[9px] font-mono-meta uppercase tracking-wider cursor-pointer shrink-0"
                           style={{
-                            color: isHere ? "var(--accent)" : "var(--ink-muted)",
+                            background: isHere ? "var(--ink-primary)" : "transparent",
+                            color: isHere ? "var(--bg-canvas)" : "var(--ink-muted)",
                             border: "1px solid var(--border-hairline)",
                           }}
                         >
-                          {isHere ? "Active" : "Set"}
+                          {isHere ? "Here" : "Set"}
                         </button>
                       )}
                     </div>
@@ -425,20 +408,20 @@ export function LeftRail({
                 className="font-mono-meta text-[10px] uppercase tracking-[0.16em]"
                 style={{ color: "var(--ink-muted)" }}
               >
-                World & Canon ({lore.length})
+                World Notes ({lore.length})
               </span>
               <button
                 type="button"
                 onClick={() => onEditLore(null)}
                 className="flex items-center gap-1 text-[11px] cursor-pointer"
-                style={{ color: "var(--accent)" }}
+                style={{ color: "var(--ink-secondary)" }}
               >
                 <Plus size={12} /> Add
               </button>
             </div>
             {lore.length === 0 ? (
-              <p className="text-xs px-1 py-4 leading-relaxed" style={{ color: "var(--ink-muted)" }}>
-                Add canonical facts, items, promises, or world rules with trigger keywords—or approve them automatically when committing a scene.
+              <p className="text-xs px-1 py-5 leading-relaxed" style={{ color: "var(--ink-muted)" }}>
+                Keep promises, objects, rules, and past events here so the story never forgets them.
               </p>
             ) : (
               lore.map((entry) => (
@@ -446,32 +429,18 @@ export function LeftRail({
                   key={entry.id}
                   type="button"
                   onClick={() => onEditLore(entry)}
-                  className="w-full text-left px-3 py-2.5 rounded-md transition-colors cursor-pointer"
-                  style={{
-                    background: "var(--bg-hover)",
-                    border: "1px solid var(--border-hairline)",
-                  }}
+                  className="w-full text-left p-2.5 rounded polaroid-card cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-1.5">
-                    <span className="text-sm font-medium truncate">{entry.title}</span>
+                    <span className="font-display text-base italic truncate">{entry.title}</span>
                     {entry.pinned && (
-                      <Pin size={11} style={{ color: "var(--accent)" }} className="shrink-0" />
+                      <Pin size={10} style={{ color: "var(--ink-secondary)" }} className="shrink-0" />
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <span
-                      className="font-mono-meta text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded"
-                      style={{
-                        background:
-                          entry.status === "canonical" ? "var(--accent-soft)" : "var(--mist-soft)",
-                        color: entry.status === "canonical" ? "var(--accent)" : "var(--mist)",
-                      }}
-                    >
-                      {entry.status}
-                    </span>
-                    <span className="font-mono-meta text-[10px]" style={{ color: "var(--ink-muted)" }}>
-                      {entry.category}
-                    </span>
+                  <div className="flex items-center gap-2 mt-1 font-mono-meta text-[9px] uppercase tracking-wider" style={{ color: "var(--ink-muted)" }}>
+                    <span>{entry.status}</span>
+                    <span>·</span>
+                    <span>{entry.category}</span>
                   </div>
                   {entry.content && (
                     <p
@@ -486,21 +455,6 @@ export function LeftRail({
             )}
           </>
         )}
-      </div>
-
-      {/* Subtle footer signature */}
-      <div
-        className="px-4 py-2.5 flex items-center justify-between font-mono-meta text-[10px]"
-        style={{
-          borderTop: "1px solid var(--border-hairline)",
-          color: "var(--ink-muted)",
-        }}
-      >
-        <span className="flex items-center gap-1.5">
-          <Sparkles size={11} style={{ color: "var(--accent)" }} />
-          LOCAL-FIRST ENGINE
-        </span>
-        <span>SQLITE · FTS5</span>
       </div>
     </aside>
   );
