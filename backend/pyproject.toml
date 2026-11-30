@@ -1,6 +1,6 @@
 [project]
 name = "rudy-backend"
-version = "0.2.1"
+version = "0.2.2"
 description = "Local-first storytelling engine backend for Rudy"
 requires-python = ">=3.12"
 dependencies = [

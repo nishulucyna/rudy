@@ -18,9 +18,11 @@ data/
 *.db
 *.db-wal
 *.db-shm
+*.sqlite
+*.sqlite3
 *.lnk
 .env
-.env.local
+.env.*
 
 # OS
 .DS_Store
