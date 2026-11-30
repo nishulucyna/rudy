@@ -31,6 +31,8 @@ export function RightDrawer({
   const [confirmAction, setConfirmAction] = useState<"clear" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const canonCharacters = characters.filter((c) => c.tier !== "passing");
+  const canonPlaces = places.filter((p) => p.tier !== "passing");
   const presentSet = new Set(scene?.present_character_ids || []);
 
   const toggleCharacter = (id: string) => {
@@ -122,7 +124,7 @@ export function RightDrawer({
                 className="w-full px-3 py-2 rounded text-xs focus:outline-none cursor-pointer polaroid-card"
               >
                 <option value="">Unset</option>
-                {places.map((p) => (
+                {canonPlaces.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
                   </option>
@@ -163,13 +165,13 @@ export function RightDrawer({
                   {scene.present_character_ids.length}
                 </span>
               </div>
-              {characters.length === 0 ? (
+              {canonCharacters.length === 0 ? (
                 <p className="text-xs leading-relaxed" style={{ color: "var(--ink-muted)" }}>
                   Add characters on the left to mark who is here.
                 </p>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
-                  {characters.map((c) => {
+                  {canonCharacters.map((c) => {
                     const active = presentSet.has(c.id);
                     return (
                       <button

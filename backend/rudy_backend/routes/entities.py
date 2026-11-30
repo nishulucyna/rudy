@@ -28,12 +28,16 @@ def _format_character(row) -> dict:
     item = dict(row)
     item["aliases"] = parse_json_list(item["aliases"])
     item["always_include"] = bool(item["always_include"])
+    item["tier"] = item.get("tier") or "canon"
+    item["mention_count"] = int(item.get("mention_count") or 1)
     return item
 
 
 def _format_place(row) -> dict:
     item = dict(row)
     item["aliases"] = parse_json_list(item["aliases"])
+    item["tier"] = item.get("tier") or "canon"
+    item["mention_count"] = int(item.get("mention_count") or 1)
     return item
 
 
@@ -50,7 +54,11 @@ def _format_lore(row) -> dict:
 def list_characters(story_id: str) -> list[dict]:
     with db_session() as conn:
         rows = conn.execute(
-            "SELECT * FROM characters WHERE story_id = ? ORDER BY always_include DESC, name ASC",
+            """
+            SELECT * FROM characters
+            WHERE story_id = ? AND tier != 'dismissed'
+            ORDER BY CASE WHEN tier = 'canon' THEN 0 ELSE 1 END ASC, always_include DESC, name ASC
+            """,
             (story_id,),
         ).fetchall()
         return [_format_character(r) for r in rows]
@@ -67,8 +75,8 @@ def create_character(story_id: str, payload: CharacterCreate) -> dict:
             """
             INSERT INTO characters (
                 id, story_id, name, aliases, role, static_core, dynamic_state,
-                relationships, always_include, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                relationships, always_include, tier, mention_count, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'canon', 1, ?, ?)
             """,
             (
                 char_id,
@@ -107,10 +115,37 @@ def update_character(character_id: str, payload: CharacterUpdate) -> dict:
             data["aliases"] = dump_json_list(data["aliases"])
         if "always_include" in data:
             data["always_include"] = 1 if data["always_include"] else 0
+        # Editing a passing sighting promotes it into canon automatically
+        if existing["tier"] != "canon":
+            data["tier"] = "canon"
         if data:
             data["updated_at"] = utc_now()
             cols = ", ".join(f"{k} = ?" for k in data.keys())
             conn.execute(f"UPDATE characters SET {cols} WHERE id = ?", (*data.values(), character_id))
+        row = conn.execute("SELECT * FROM characters WHERE id = ?", (character_id,)).fetchone()
+        if row["tier"] == "canon":
+            sync_fts_entry(
+                conn,
+                row["story_id"],
+                "character",
+                character_id,
+                row["name"],
+                f"{row['static_core']}\n{row['dynamic_state']}\n{row['relationships']}",
+            )
+        return _format_character(row)
+
+
+@router.post("/characters/{character_id}/promote")
+def promote_character(character_id: str) -> dict:
+    now = utc_now()
+    with db_session() as conn:
+        existing = conn.execute("SELECT * FROM characters WHERE id = ?", (character_id,)).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Character not found")
+        conn.execute(
+            "UPDATE characters SET tier = 'canon', updated_at = ? WHERE id = ?",
+            (now, character_id),
+        )
         row = conn.execute("SELECT * FROM characters WHERE id = ?", (character_id,)).fetchone()
         sync_fts_entry(
             conn,
@@ -121,6 +156,22 @@ def update_character(character_id: str, payload: CharacterUpdate) -> dict:
             f"{row['static_core']}\n{row['dynamic_state']}\n{row['relationships']}",
         )
         return _format_character(row)
+
+
+@router.post("/characters/{character_id}/dismiss")
+def dismiss_character(character_id: str) -> dict:
+    now = utc_now()
+    with db_session() as conn:
+        existing = conn.execute("SELECT id, story_id FROM characters WHERE id = ?", (character_id,)).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Character not found")
+        remove_character_from_scenes(conn, existing["story_id"], character_id)
+        delete_fts_entry(conn, "character", character_id)
+        conn.execute(
+            "UPDATE characters SET tier = 'dismissed', always_include = 0, updated_at = ? WHERE id = ?",
+            (now, character_id),
+        )
+        return {"dismissed": True, "id": character_id}
 
 
 @router.delete("/characters/{character_id}")
@@ -141,7 +192,11 @@ def delete_character(character_id: str) -> dict:
 def list_places(story_id: str) -> list[dict]:
     with db_session() as conn:
         rows = conn.execute(
-            "SELECT * FROM places WHERE story_id = ? ORDER BY name ASC",
+            """
+            SELECT * FROM places
+            WHERE story_id = ? AND tier != 'dismissed'
+            ORDER BY CASE WHEN tier = 'canon' THEN 0 ELSE 1 END ASC, name ASC
+            """,
             (story_id,),
         ).fetchall()
         return [_format_place(r) for r in rows]
@@ -158,8 +213,8 @@ def create_place(story_id: str, payload: PlaceCreate) -> dict:
             """
             INSERT INTO places (
                 id, story_id, name, aliases, description, atmosphere, rules_or_notes,
-                created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                tier, mention_count, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'canon', 1, ?, ?)
             """,
             (
                 place_id,
@@ -194,10 +249,36 @@ def update_place(place_id: str, payload: PlaceUpdate) -> dict:
             raise HTTPException(status_code=404, detail="Place not found")
         if "aliases" in data:
             data["aliases"] = dump_json_list(data["aliases"])
+        if existing["tier"] != "canon":
+            data["tier"] = "canon"
         if data:
             data["updated_at"] = utc_now()
             cols = ", ".join(f"{k} = ?" for k in data.keys())
             conn.execute(f"UPDATE places SET {cols} WHERE id = ?", (*data.values(), place_id))
+        row = conn.execute("SELECT * FROM places WHERE id = ?", (place_id,)).fetchone()
+        if row["tier"] == "canon":
+            sync_fts_entry(
+                conn,
+                row["story_id"],
+                "place",
+                place_id,
+                row["name"],
+                f"{row['description']}\n{row['atmosphere']}\n{row['rules_or_notes']}",
+            )
+        return _format_place(row)
+
+
+@router.post("/places/{place_id}/promote")
+def promote_place(place_id: str) -> dict:
+    now = utc_now()
+    with db_session() as conn:
+        existing = conn.execute("SELECT * FROM places WHERE id = ?", (place_id,)).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Place not found")
+        conn.execute(
+            "UPDATE places SET tier = 'canon', updated_at = ? WHERE id = ?",
+            (now, place_id),
+        )
         row = conn.execute("SELECT * FROM places WHERE id = ?", (place_id,)).fetchone()
         sync_fts_entry(
             conn,
@@ -208,6 +289,25 @@ def update_place(place_id: str, payload: PlaceUpdate) -> dict:
             f"{row['description']}\n{row['atmosphere']}\n{row['rules_or_notes']}",
         )
         return _format_place(row)
+
+
+@router.post("/places/{place_id}/dismiss")
+def dismiss_place(place_id: str) -> dict:
+    now = utc_now()
+    with db_session() as conn:
+        existing = conn.execute("SELECT id, story_id FROM places WHERE id = ?", (place_id,)).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Place not found")
+        conn.execute(
+            "UPDATE scenes SET place_id = NULL, updated_at = ? WHERE story_id = ? AND place_id = ?",
+            (now, existing["story_id"], place_id),
+        )
+        delete_fts_entry(conn, "place", place_id)
+        conn.execute(
+            "UPDATE places SET tier = 'dismissed', updated_at = ? WHERE id = ?",
+            (now, place_id),
+        )
+        return {"dismissed": True, "id": place_id}
 
 
 @router.delete("/places/{place_id}")

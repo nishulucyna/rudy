@@ -281,7 +281,7 @@ def compile_scene_context(
     all_chars = [
         dict(r)
         for r in conn.execute(
-            "SELECT * FROM characters WHERE story_id = ? ORDER BY name ASC",
+            "SELECT * FROM characters WHERE story_id = ? AND tier = 'canon' ORDER BY name ASC",
             (story["id"],),
         ).fetchall()
     ]
@@ -380,7 +380,7 @@ def compile_scene_context(
     other_places = [
         dict(r)
         for r in conn.execute(
-            "SELECT * FROM places WHERE story_id = ? AND (? IS NULL OR id != ?)",
+            "SELECT * FROM places WHERE story_id = ? AND tier = 'canon' AND (? IS NULL OR id != ?)",
             (story["id"], scene["place_id"], scene["place_id"]),
         ).fetchall()
     ]

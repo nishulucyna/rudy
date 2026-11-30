@@ -189,7 +189,10 @@ async def propose_scene_commit(scene_id: str, payload: CommitSceneGenerateReques
             raise HTTPException(status_code=400, detail="Scene has no messages to summarize yet.")
         chars = [
             dict(r)
-            for r in conn.execute("SELECT id, name, dynamic_state FROM characters WHERE story_id = ?", (story_id,)).fetchall()
+            for r in conn.execute(
+                "SELECT id, name, dynamic_state FROM characters WHERE story_id = ? AND tier = 'canon'",
+                (story_id,),
+            ).fetchall()
         ]
         settings = get_all_settings(conn)
 

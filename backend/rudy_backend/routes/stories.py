@@ -11,10 +11,10 @@ router = APIRouter(prefix="/api/stories", tags=["stories"])
 def _hydrate_story(conn, row) -> dict:
     story = dict(row)
     story["character_count"] = conn.execute(
-        "SELECT COUNT(*) FROM characters WHERE story_id = ?", (story["id"],)
+        "SELECT COUNT(*) FROM characters WHERE story_id = ? AND tier = 'canon'", (story["id"],)
     ).fetchone()[0]
     story["place_count"] = conn.execute(
-        "SELECT COUNT(*) FROM places WHERE story_id = ?", (story["id"],)
+        "SELECT COUNT(*) FROM places WHERE story_id = ? AND tier = 'canon'", (story["id"],)
     ).fetchone()[0]
     story["scene_count"] = conn.execute(
         "SELECT COUNT(*) FROM scenes WHERE story_id = ?", (story["id"],)

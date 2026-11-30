@@ -70,6 +70,12 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(data),
     }),
+  promoteCharacter: (characterId: string) =>
+    req<Character>(`/api/characters/${characterId}/promote`, { method: "POST" }),
+  dismissCharacter: (characterId: string) =>
+    req<{ dismissed: boolean; id: string }>(`/api/characters/${characterId}/dismiss`, {
+      method: "POST",
+    }),
   deleteCharacter: (characterId: string) =>
     req<{ deleted: boolean }>(`/api/characters/${characterId}`, { method: "DELETE" }),
 
@@ -79,6 +85,12 @@ export const api = {
     req<Place>(`/api/stories/${storyId}/places`, { method: "POST", body: JSON.stringify(data) }),
   updatePlace: (placeId: string, data: Partial<Place>) =>
     req<Place>(`/api/places/${placeId}`, { method: "PATCH", body: JSON.stringify(data) }),
+  promotePlace: (placeId: string) =>
+    req<Place>(`/api/places/${placeId}/promote`, { method: "POST" }),
+  dismissPlace: (placeId: string) =>
+    req<{ dismissed: boolean; id: string }>(`/api/places/${placeId}/dismiss`, {
+      method: "POST",
+    }),
   deletePlace: (placeId: string) =>
     req<{ deleted: boolean }>(`/api/places/${placeId}`, { method: "DELETE" }),
 

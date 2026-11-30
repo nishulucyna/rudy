@@ -1,5 +1,6 @@
 export type ProviderKind = "ollama" | "gemini";
 export type ThemeMode = "dark" | "light";
+export type EntityTier = "canon" | "passing" | "dismissed";
 
 export interface Story {
   id: string;
@@ -35,6 +36,8 @@ export interface Character {
   dynamic_state: string;
   relationships: string;
   always_include: boolean;
+  tier?: EntityTier;
+  mention_count?: number;
   created_at: string;
   updated_at: string;
 }
@@ -47,6 +50,8 @@ export interface Place {
   description: string;
   atmosphere: string;
   rules_or_notes: string;
+  tier?: EntityTier;
+  mention_count?: number;
   created_at: string;
   updated_at: string;
 }
@@ -197,9 +202,13 @@ export interface StorageCleanupResult {
 }
 
 export interface ExtractEntitiesResult {
-  created_characters: Character[];
-  created_places: Place[];
-  added_to_scene_character_ids: string[];
+  characters: Character[];
+  places: Place[];
   scene: Scene;
+  created_canon_names: string[];
+  promoted_names: string[];
+  departed_names: string[];
+  moved_to_place: string | null;
+  passing_added_count: number;
   summary_note: string;
 }

@@ -1,5 +1,19 @@
 import { useState } from "react";
-import { BookOpen, Check, Compass, Feather, MapPin, Pin, Plus, ScanSearch, Trash2, User } from "lucide-react";
+import {
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Compass,
+  Feather,
+  MapPin,
+  Pin,
+  Plus,
+  ScanSearch,
+  Trash2,
+  User,
+  X,
+} from "lucide-react";
 import type { Character, LoreEntry, Place, Scene, Story } from "../../types";
 
 type RailTab = "scenes" | "cast" | "places" | "lore";
@@ -20,9 +34,13 @@ interface LeftRailProps {
   onDeleteScene: (sceneId: string) => void;
   onEditCharacter: (character: Character | null) => void;
   onDeleteCharacter: (characterId: string) => void;
+  onPromoteCharacter: (characterId: string) => void;
+  onDismissCharacter: (characterId: string) => void;
   onToggleCharacterInScene: (characterId: string) => void;
   onEditPlace: (place: Place | null) => void;
   onDeletePlace: (placeId: string) => void;
+  onPromotePlace: (placeId: string) => void;
+  onDismissPlace: (placeId: string) => void;
   onSetScenePlace: (placeId: string) => void;
   onEditLore: (entry: LoreEntry | null) => void;
   onDeleteLore: (loreId: string) => void;
@@ -46,9 +64,13 @@ export function LeftRail({
   onDeleteScene,
   onEditCharacter,
   onDeleteCharacter,
+  onPromoteCharacter,
+  onDismissCharacter,
   onToggleCharacterInScene,
   onEditPlace,
   onDeletePlace,
+  onPromotePlace,
+  onDismissPlace,
   onSetScenePlace,
   onEditLore,
   onDeleteLore,
@@ -57,8 +79,14 @@ export function LeftRail({
 }: LeftRailProps) {
   const [tab, setTab] = useState<RailTab>("scenes");
   const [storiesOpen, setStoriesOpen] = useState(false);
+  const [passingCharsOpen, setPassingCharsOpen] = useState(false);
+  const [passingPlacesOpen, setPassingPlacesOpen] = useState(false);
 
   const presentSet = new Set(activeScene?.present_character_ids || []);
+  const canonCharacters = characters.filter((c) => c.tier !== "passing");
+  const passingCharacters = characters.filter((c) => c.tier === "passing");
+  const canonPlaces = places.filter((p) => p.tier !== "passing");
+  const passingPlaces = places.filter((p) => p.tier === "passing");
 
   return (
     <aside
@@ -293,7 +321,7 @@ export function LeftRail({
                 className="font-mono-meta text-[10px] uppercase tracking-[0.16em]"
                 style={{ color: "var(--ink-muted)" }}
               >
-                Characters ({characters.length})
+                Characters ({canonCharacters.length})
               </span>
               <div className="flex items-center gap-2.5">
                 {activeScene && (
@@ -319,12 +347,13 @@ export function LeftRail({
                 </button>
               </div>
             </div>
-            {characters.length === 0 ? (
-              <p className="text-xs px-1 py-5 leading-relaxed" style={{ color: "var(--ink-muted)" }}>
-                Keep cards for the people in your story—who they are, and what they carry right now.
+
+            {canonCharacters.length === 0 ? (
+              <p className="text-xs px-1 py-4 leading-relaxed" style={{ color: "var(--ink-muted)" }}>
+                Important people appear here automatically as your story unfolds.
               </p>
             ) : (
-              characters.map((ch) => {
+              canonCharacters.map((ch) => {
                 const inScene = presentSet.has(ch.id);
                 return (
                   <div
@@ -399,6 +428,94 @@ export function LeftRail({
                 );
               })
             )}
+
+            {/* Quiet In Passing Tray (0 prompt tokens) */}
+            {passingCharacters.length > 0 && (
+              <div
+                className="pt-2.5 mt-2"
+                style={{ borderTop: "1px solid var(--border-hairline)" }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setPassingCharsOpen((v) => !v)}
+                  className="w-full flex items-center justify-between px-1 py-1 cursor-pointer"
+                  title="Minor figures seen once — kept out of AI memory (0 tokens) unless they return or you keep them"
+                >
+                  <span
+                    className="flex items-center gap-1.5 font-mono-meta text-[10px] uppercase tracking-[0.16em]"
+                    style={{ color: "var(--ink-muted)" }}
+                  >
+                    {passingCharsOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+                    <span>In Passing · {passingCharacters.length}</span>
+                  </span>
+                  <span className="font-mono-meta text-[9px]" style={{ color: "var(--ink-muted)" }}>
+                    0 tok
+                  </span>
+                </button>
+
+                {passingCharsOpen && (
+                  <div className="mt-2 space-y-1.5">
+                    {passingCharacters.map((ch) => (
+                      <div
+                        key={ch.id}
+                        className="px-2.5 py-2 rounded"
+                        style={{
+                          background: "var(--bg-canvas)",
+                          border: "1px dashed var(--border-hairline)",
+                        }}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onEditCharacter(ch)}
+                            className="text-left flex-1 min-w-0 cursor-pointer"
+                            title="Inspect & promote to canon"
+                          >
+                            <div
+                              className="font-display text-[15px] italic leading-tight truncate"
+                              style={{ color: "var(--ink-secondary)" }}
+                            >
+                              {ch.name}
+                            </div>
+                          </button>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => onPromoteCharacter(ch.id)}
+                              title="Keep in main Cast & memory"
+                              className="px-1.5 py-0.5 rounded font-mono-meta text-[9px] uppercase tracking-wider cursor-pointer"
+                              style={{
+                                border: "1px solid var(--border-strong)",
+                                color: "var(--ink-primary)",
+                              }}
+                            >
+                              Keep
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDismissCharacter(ch.id)}
+                              title="Ignore permanently"
+                              className="p-1 rounded cursor-pointer"
+                              style={{ color: "var(--ink-muted)" }}
+                            >
+                              <X size={11} />
+                            </button>
+                          </div>
+                        </div>
+                        {(ch.static_core || ch.dynamic_state) && (
+                          <p
+                            className="text-[10px] mt-1 line-clamp-1"
+                            style={{ color: "var(--ink-muted)" }}
+                          >
+                            {ch.static_core || ch.dynamic_state}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </>
         ) : tab === "places" ? (
           <>
@@ -407,7 +524,7 @@ export function LeftRail({
                 className="font-mono-meta text-[10px] uppercase tracking-[0.16em]"
                 style={{ color: "var(--ink-muted)" }}
               >
-                Places ({places.length})
+                Places ({canonPlaces.length})
               </span>
               <div className="flex items-center gap-2.5">
                 {activeScene && (
@@ -433,12 +550,13 @@ export function LeftRail({
                 </button>
               </div>
             </div>
-            {places.length === 0 ? (
-              <p className="text-xs px-1 py-5 leading-relaxed" style={{ color: "var(--ink-muted)" }}>
-                Rooms, train platforms, late-night diners—anchor where a scene breathes.
+
+            {canonPlaces.length === 0 ? (
+              <p className="text-xs px-1 py-4 leading-relaxed" style={{ color: "var(--ink-muted)" }}>
+                Active rooms, train platforms, and diners appear here as scenes unfold.
               </p>
             ) : (
-              places.map((pl) => {
+              canonPlaces.map((pl) => {
                 const isHere = activeScene?.place_id === pl.id;
                 return (
                   <div
@@ -497,6 +615,94 @@ export function LeftRail({
                   </div>
                 );
               })
+            )}
+
+            {/* Quiet Mentioned Places Tray (0 prompt tokens) */}
+            {passingPlaces.length > 0 && (
+              <div
+                className="pt-2.5 mt-2"
+                style={{ borderTop: "1px solid var(--border-hairline)" }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setPassingPlacesOpen((v) => !v)}
+                  className="w-full flex items-center justify-between px-1 py-1 cursor-pointer"
+                  title="Places only mentioned in conversation — kept out of AI memory (0 tokens) until you visit or keep them"
+                >
+                  <span
+                    className="flex items-center gap-1.5 font-mono-meta text-[10px] uppercase tracking-[0.16em]"
+                    style={{ color: "var(--ink-muted)" }}
+                  >
+                    {passingPlacesOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+                    <span>In Passing · {passingPlaces.length}</span>
+                  </span>
+                  <span className="font-mono-meta text-[9px]" style={{ color: "var(--ink-muted)" }}>
+                    0 tok
+                  </span>
+                </button>
+
+                {passingPlacesOpen && (
+                  <div className="mt-2 space-y-1.5">
+                    {passingPlaces.map((pl) => (
+                      <div
+                        key={pl.id}
+                        className="px-2.5 py-2 rounded"
+                        style={{
+                          background: "var(--bg-canvas)",
+                          border: "1px dashed var(--border-hairline)",
+                        }}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onEditPlace(pl)}
+                            className="text-left flex-1 min-w-0 cursor-pointer"
+                            title="Inspect & promote to canon"
+                          >
+                            <div
+                              className="font-display text-[15px] italic leading-tight truncate"
+                              style={{ color: "var(--ink-secondary)" }}
+                            >
+                              {pl.name}
+                            </div>
+                          </button>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => onPromotePlace(pl.id)}
+                              title="Keep in main Places & memory"
+                              className="px-1.5 py-0.5 rounded font-mono-meta text-[9px] uppercase tracking-wider cursor-pointer"
+                              style={{
+                                border: "1px solid var(--border-strong)",
+                                color: "var(--ink-primary)",
+                              }}
+                            >
+                              Keep
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDismissPlace(pl.id)}
+                              title="Ignore permanently"
+                              className="p-1 rounded cursor-pointer"
+                              style={{ color: "var(--ink-muted)" }}
+                            >
+                              <X size={11} />
+                            </button>
+                          </div>
+                        </div>
+                        {(pl.atmosphere || pl.description) && (
+                          <p
+                            className="text-[10px] mt-1 line-clamp-1"
+                            style={{ color: "var(--ink-muted)" }}
+                          >
+                            {pl.atmosphere || pl.description}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
           </>
         ) : (

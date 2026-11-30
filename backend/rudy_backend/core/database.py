@@ -85,6 +85,10 @@ CREATE TABLE IF NOT EXISTS characters (
     dynamic_state TEXT NOT NULL DEFAULT '',
     relationships TEXT NOT NULL DEFAULT '',
     always_include INTEGER NOT NULL DEFAULT 0,
+    tier TEXT NOT NULL DEFAULT 'canon',
+    mention_count INTEGER NOT NULL DEFAULT 1,
+    last_seen_scene_id TEXT,
+    last_seen_turn_id TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -97,6 +101,10 @@ CREATE TABLE IF NOT EXISTS places (
     description TEXT NOT NULL DEFAULT '',
     atmosphere TEXT NOT NULL DEFAULT '',
     rules_or_notes TEXT NOT NULL DEFAULT '',
+    tier TEXT NOT NULL DEFAULT 'canon',
+    mention_count INTEGER NOT NULL DEFAULT 1,
+    last_seen_scene_id TEXT,
+    last_seen_turn_id TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -184,6 +192,19 @@ def init_db() -> None:
             "UPDATE app_settings SET value = 'gemini-4-hydrogen', updated_at = ? WHERE key = 'gemini_model' AND value IN ('gemini-2.5-flash', 'gemini-2.5-pro')",
             (now,),
         )
+        # Idempotent migrations for entity lifecycle columns on existing databases
+        for table in ("characters", "places"):
+            existing_cols = {
+                row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()
+            }
+            if "tier" not in existing_cols:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN tier TEXT NOT NULL DEFAULT 'canon'")
+            if "mention_count" not in existing_cols:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN mention_count INTEGER NOT NULL DEFAULT 1")
+            if "last_seen_scene_id" not in existing_cols:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN last_seen_scene_id TEXT")
+            if "last_seen_turn_id" not in existing_cols:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN last_seen_turn_id TEXT")
 
 
 def get_all_settings(conn: sqlite3.Connection) -> dict[str, str]:
@@ -304,10 +325,10 @@ def purge_orphaned_fts(conn: sqlite3.Connection) -> int:
         "DELETE FROM archive_fts WHERE source_type = 'scene_summary' AND source_id NOT IN (SELECT id FROM scenes)"
     )
     conn.execute(
-        "DELETE FROM archive_fts WHERE source_type = 'character' AND source_id NOT IN (SELECT id FROM characters)"
+        "DELETE FROM archive_fts WHERE source_type = 'character' AND source_id NOT IN (SELECT id FROM characters WHERE tier = 'canon')"
     )
     conn.execute(
-        "DELETE FROM archive_fts WHERE source_type = 'place' AND source_id NOT IN (SELECT id FROM places)"
+        "DELETE FROM archive_fts WHERE source_type = 'place' AND source_id NOT IN (SELECT id FROM places WHERE tier = 'canon')"
     )
     conn.execute(
         "DELETE FROM archive_fts WHERE source_type = 'lore' AND source_id NOT IN (SELECT id FROM lore_entries)"
@@ -336,8 +357,8 @@ def get_storage_stats() -> dict[str, Any]:
         inactive_messages = conn.execute(
             "SELECT COUNT(*) FROM messages WHERE is_active_branch = 0"
         ).fetchone()[0]
-        characters = conn.execute("SELECT COUNT(*) FROM characters").fetchone()[0]
-        places = conn.execute("SELECT COUNT(*) FROM places").fetchone()[0]
+        characters = conn.execute("SELECT COUNT(*) FROM characters WHERE tier = 'canon'").fetchone()[0]
+        places = conn.execute("SELECT COUNT(*) FROM places WHERE tier = 'canon'").fetchone()[0]
         lore_entries = conn.execute("SELECT COUNT(*) FROM lore_entries").fetchone()[0]
         canon_proposals = conn.execute("SELECT COUNT(*) FROM canon_proposals").fetchone()[0]
         fts_entries = conn.execute("SELECT COUNT(*) FROM archive_fts").fetchone()[0]

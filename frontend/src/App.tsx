@@ -95,15 +95,37 @@ export default function App() {
     () => scenes.find((sc) => sc.id === activeSceneId) || null,
     [scenes, activeSceneId],
   );
+  const canonCharacters = useMemo(
+    () => characters.filter((c) => c.tier !== "passing"),
+    [characters],
+  );
+  const canonPlaces = useMemo(
+    () => places.filter((p) => p.tier !== "passing"),
+    [places],
+  );
   const activePlace = useMemo(
-    () => places.find((p) => p.id === activeScene?.place_id) || null,
-    [places, activeScene],
+    () => canonPlaces.find((p) => p.id === activeScene?.place_id) || null,
+    [canonPlaces, activeScene],
   );
   const presentCharacters = useMemo(() => {
     if (!activeScene) return [];
     const set = new Set(activeScene.present_character_ids);
-    return characters.filter((c) => set.has(c.id));
-  }, [characters, activeScene]);
+    return canonCharacters.filter((c) => set.has(c.id));
+  }, [canonCharacters, activeScene]);
+
+  const syncStoryCounts = useCallback(
+    (storyId: string | null, nextChars: Character[], nextPlaces: Place[]) => {
+      if (!storyId) return;
+      const charCount = nextChars.filter((c) => c.tier !== "passing").length;
+      const placeCount = nextPlaces.filter((p) => p.tier !== "passing").length;
+      setStories((prev) =>
+        prev.map((s) =>
+          s.id === storyId ? { ...s, character_count: charCount, place_count: placeCount } : s,
+        ),
+      );
+    },
+    [],
+  );
 
   const loadStoryBundle = useCallback(async (storyId: string, keepSceneId?: string) => {
     const [scList, chList, plList, loList] = await Promise.all([
@@ -209,6 +231,15 @@ export default function App() {
     refreshContextPreview,
   ]);
 
+  const showNotedToast = useCallback((text: string) => {
+    if (notedTimerRef.current) window.clearTimeout(notedTimerRef.current);
+    setNotedToast(text);
+    notedTimerRef.current = window.setTimeout(() => {
+      setNotedToast(null);
+      notedTimerRef.current = null;
+    }, 4200);
+  }, []);
+
   const handleSelectStory = async (storyId: string) => {
     setActiveStoryId(storyId);
     await loadStoryBundle(storyId);
@@ -283,30 +314,64 @@ export default function App() {
 
   const handleDeleteCharacter = async (characterId: string) => {
     await api.deleteCharacter(characterId);
-    setCharacters((prev) => prev.filter((c) => c.id !== characterId));
+    const nextChars = characters.filter((c) => c.id !== characterId);
+    setCharacters(nextChars);
     setScenes((prev) =>
       prev.map((sc) => ({
         ...sc,
         present_character_ids: sc.present_character_ids.filter((id) => id !== characterId),
       })),
     );
-    if (activeStoryId) {
-      setStories((prev) =>
-        prev.map((s) =>
-          s.id === activeStoryId
-            ? { ...s, character_count: Math.max(0, (s.character_count ?? 1) - 1) }
-            : s,
-        ),
-      );
-    }
+    syncStoryCounts(activeStoryId, nextChars, places);
+  };
+
+  const handlePromoteCharacter = async (characterId: string) => {
+    const promoted = await api.promoteCharacter(characterId);
+    const nextChars = characters.map((c) => (c.id === promoted.id ? promoted : c));
+    setCharacters(nextChars);
+    syncStoryCounts(activeStoryId, nextChars, places);
+    showNotedToast(`Kept · ${promoted.name}`);
+  };
+
+  const handleDismissCharacter = async (characterId: string) => {
+    await api.dismissCharacter(characterId);
+    const nextChars = characters.filter((c) => c.id !== characterId);
+    setCharacters(nextChars);
+    setScenes((prev) =>
+      prev.map((sc) => ({
+        ...sc,
+        present_character_ids: sc.present_character_ids.filter((id) => id !== characterId),
+      })),
+    );
+    syncStoryCounts(activeStoryId, nextChars, places);
   };
 
   const handleDeletePlace = async (placeId: string) => {
     await api.deletePlace(placeId);
-    setPlaces((prev) => prev.filter((p) => p.id !== placeId));
+    const nextPlaces = places.filter((p) => p.id !== placeId);
+    setPlaces(nextPlaces);
     setScenes((prev) =>
       prev.map((sc) => (sc.place_id === placeId ? { ...sc, place_id: null } : sc)),
     );
+    syncStoryCounts(activeStoryId, characters, nextPlaces);
+  };
+
+  const handlePromotePlace = async (placeId: string) => {
+    const promoted = await api.promotePlace(placeId);
+    const nextPlaces = places.map((p) => (p.id === promoted.id ? promoted : p));
+    setPlaces(nextPlaces);
+    syncStoryCounts(activeStoryId, characters, nextPlaces);
+    showNotedToast(`Kept · ${promoted.name}`);
+  };
+
+  const handleDismissPlace = async (placeId: string) => {
+    await api.dismissPlace(placeId);
+    const nextPlaces = places.filter((p) => p.id !== placeId);
+    setPlaces(nextPlaces);
+    setScenes((prev) =>
+      prev.map((sc) => (sc.place_id === placeId ? { ...sc, place_id: null } : sc)),
+    );
+    syncStoryCounts(activeStoryId, characters, nextPlaces);
   };
 
   const handleDeleteLore = async (loreId: string) => {
@@ -339,15 +404,6 @@ export default function App() {
     }
   };
 
-  const showNotedToast = useCallback((text: string) => {
-    if (notedTimerRef.current) window.clearTimeout(notedTimerRef.current);
-    setNotedToast(text);
-    notedTimerRef.current = window.setTimeout(() => {
-      setNotedToast(null);
-      notedTimerRef.current = null;
-    }, 4200);
-  }, []);
-
   const runEntityExtraction = useCallback(
     async (sceneId: string, fullScene: boolean) => {
       setIsScanningEntities(true);
@@ -356,36 +412,22 @@ export default function App() {
           provider,
           full_scene: fullScene,
         });
-        if (res.created_characters.length > 0) {
-          setCharacters((prev) => {
-            const seen = new Set(prev.map((c) => c.id));
-            const additions = res.created_characters.filter((c) => !seen.has(c.id));
-            return additions.length ? [...prev, ...additions] : prev;
-          });
-        }
-        if (res.created_places.length > 0) {
-          setPlaces((prev) => {
-            const seen = new Set(prev.map((p) => p.id));
-            const additions = res.created_places.filter((p) => !seen.has(p.id));
-            return additions.length ? [...prev, ...additions] : prev;
-          });
-        }
+        setCharacters(res.characters);
+        setPlaces(res.places);
         if (res.scene) {
           setScenes((prev) => prev.map((sc) => (sc.id === res.scene.id ? res.scene : sc)));
         }
-        if (res.created_characters.length > 0 && activeStoryId) {
-          setStories((prev) =>
-            prev.map((s) =>
-              s.id === activeStoryId
-                ? { ...s, character_count: (s.character_count ?? 0) + res.created_characters.length }
-                : s,
-            ),
-          );
-        }
+        syncStoryCounts(activeStoryId, res.characters, res.places);
         if (res.summary_note) {
           showNotedToast(`Noted · ${res.summary_note}`);
         } else if (fullScene) {
-          showNotedToast("Everything in this scene is already cataloged.");
+          if (res.passing_added_count > 0) {
+            showNotedToast(
+              `Tucked ${res.passing_added_count} minor ${res.passing_added_count === 1 ? "sighting" : "sightings"} under In Passing (0 tokens).`,
+            );
+          } else {
+            showNotedToast("Everything in this scene is already cataloged.");
+          }
         }
       } catch {
         // Silent background fail when auto-extracting
@@ -393,7 +435,7 @@ export default function App() {
         setIsScanningEntities(false);
       }
     },
-    [provider, activeStoryId, showNotedToast],
+    [provider, activeStoryId, syncStoryCounts, showNotedToast],
   );
 
   const handleToggleCharacterInScene = async (characterId: string) => {
@@ -587,9 +629,13 @@ export default function App() {
             onDeleteScene={handleDeleteScene}
             onEditCharacter={(item) => setCharModal({ open: true, item })}
             onDeleteCharacter={handleDeleteCharacter}
+            onPromoteCharacter={handlePromoteCharacter}
+            onDismissCharacter={handleDismissCharacter}
             onToggleCharacterInScene={handleToggleCharacterInScene}
             onEditPlace={(item) => setPlaceModal({ open: true, item })}
             onDeletePlace={handleDeletePlace}
+            onPromotePlace={handlePromotePlace}
+            onDismissPlace={handleDismissPlace}
             onSetScenePlace={(placeId) => handleUpdateScene({ place_id: placeId })}
             onEditLore={(item) => setLoreModal({ open: true, item })}
             onDeleteLore={handleDeleteLore}
@@ -738,10 +784,14 @@ export default function App() {
           onSave={async (data) => {
             if (charModal.item) {
               const updated = await api.updateCharacter(charModal.item.id, data);
-              setCharacters((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+              const nextChars = characters.map((c) => (c.id === updated.id ? updated : c));
+              setCharacters(nextChars);
+              syncStoryCounts(activeStoryId, nextChars, places);
             } else {
               const created = await api.createCharacter(activeStory.id, data);
-              setCharacters((prev) => [...prev, created]);
+              const nextChars = [...characters, created];
+              setCharacters(nextChars);
+              syncStoryCounts(activeStoryId, nextChars, places);
             }
           }}
           onDelete={
@@ -761,10 +811,14 @@ export default function App() {
           onSave={async (data) => {
             if (placeModal.item) {
               const updated = await api.updatePlace(placeModal.item.id, data);
-              setPlaces((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+              const nextPlaces = places.map((p) => (p.id === updated.id ? updated : p));
+              setPlaces(nextPlaces);
+              syncStoryCounts(activeStoryId, characters, nextPlaces);
             } else {
               const created = await api.createPlace(activeStory.id, data);
-              setPlaces((prev) => [...prev, created]);
+              const nextPlaces = [...places, created];
+              setPlaces(nextPlaces);
+              syncStoryCounts(activeStoryId, characters, nextPlaces);
             }
           }}
           onDelete={
@@ -803,8 +857,8 @@ export default function App() {
 
       {newSceneOpen && activeStory && (
         <NewSceneModal
-          places={places}
-          characters={characters}
+          places={canonPlaces}
+          characters={canonCharacters}
           onSave={async (data) => {
             const created = await api.createScene(activeStory.id, data);
             setScenes((prev) => [...prev, created]);
