@@ -1,0 +1,294 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException
+
+from ..database import (
+    db_session,
+    delete_fts_entry,
+    dump_json_list,
+    new_id,
+    parse_json_list,
+    sync_fts_entry,
+    utc_now,
+)
+from ..models import (
+    CharacterCreate,
+    CharacterUpdate,
+    LoreCreate,
+    LoreUpdate,
+    PlaceCreate,
+    PlaceUpdate,
+)
+
+router = APIRouter(prefix="/api", tags=["entities"])
+
+
+def _format_character(row) -> dict:
+    item = dict(row)
+    item["aliases"] = parse_json_list(item["aliases"])
+    item["always_include"] = bool(item["always_include"])
+    return item
+
+
+def _format_place(row) -> dict:
+    item = dict(row)
+    item["aliases"] = parse_json_list(item["aliases"])
+    return item
+
+
+def _format_lore(row) -> dict:
+    item = dict(row)
+    item["keywords"] = parse_json_list(item["keywords"])
+    item["pinned"] = bool(item["pinned"])
+    return item
+
+
+# --- Characters ---
+
+@router.get("/stories/{story_id}/characters")
+def list_characters(story_id: str) -> list[dict]:
+    with db_session() as conn:
+        rows = conn.execute(
+            "SELECT * FROM characters WHERE story_id = ? ORDER BY always_include DESC, name ASC",
+            (story_id,),
+        ).fetchall()
+        return [_format_character(r) for r in rows]
+
+
+@router.post("/stories/{story_id}/characters", status_code=201)
+def create_character(story_id: str, payload: CharacterCreate) -> dict:
+    now = utc_now()
+    char_id = new_id()
+    with db_session() as conn:
+        if not conn.execute("SELECT 1 FROM stories WHERE id = ?", (story_id,)).fetchone():
+            raise HTTPException(status_code=404, detail="Story not found")
+        conn.execute(
+            """
+            INSERT INTO characters (
+                id, story_id, name, aliases, role, static_core, dynamic_state,
+                relationships, always_include, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                char_id,
+                story_id,
+                payload.name.strip(),
+                dump_json_list(payload.aliases),
+                payload.role.strip() or "companion",
+                payload.static_core.strip(),
+                payload.dynamic_state.strip(),
+                payload.relationships.strip(),
+                1 if payload.always_include else 0,
+                now,
+                now,
+            ),
+        )
+        sync_fts_entry(
+            conn,
+            story_id,
+            "character",
+            char_id,
+            payload.name.strip(),
+            f"{payload.static_core}\n{payload.dynamic_state}\n{payload.relationships}",
+        )
+        row = conn.execute("SELECT * FROM characters WHERE id = ?", (char_id,)).fetchone()
+        return _format_character(row)
+
+
+@router.patch("/characters/{character_id}")
+def update_character(character_id: str, payload: CharacterUpdate) -> dict:
+    data = payload.model_dump(exclude_none=True)
+    with db_session() as conn:
+        existing = conn.execute("SELECT * FROM characters WHERE id = ?", (character_id,)).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Character not found")
+        if "aliases" in data:
+            data["aliases"] = dump_json_list(data["aliases"])
+        if "always_include" in data:
+            data["always_include"] = 1 if data["always_include"] else 0
+        if data:
+            data["updated_at"] = utc_now()
+            cols = ", ".join(f"{k} = ?" for k in data.keys())
+            conn.execute(f"UPDATE characters SET {cols} WHERE id = ?", (*data.values(), character_id))
+        row = conn.execute("SELECT * FROM characters WHERE id = ?", (character_id,)).fetchone()
+        sync_fts_entry(
+            conn,
+            row["story_id"],
+            "character",
+            character_id,
+            row["name"],
+            f"{row['static_core']}\n{row['dynamic_state']}\n{row['relationships']}",
+        )
+        return _format_character(row)
+
+
+@router.delete("/characters/{character_id}")
+def delete_character(character_id: str) -> dict:
+    with db_session() as conn:
+        existing = conn.execute("SELECT id FROM characters WHERE id = ?", (character_id,)).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Character not found")
+        delete_fts_entry(conn, "character", character_id)
+        conn.execute("DELETE FROM characters WHERE id = ?", (character_id,))
+        return {"deleted": True, "id": character_id}
+
+
+# --- Places ---
+
+@router.get("/stories/{story_id}/places")
+def list_places(story_id: str) -> list[dict]:
+    with db_session() as conn:
+        rows = conn.execute(
+            "SELECT * FROM places WHERE story_id = ? ORDER BY name ASC",
+            (story_id,),
+        ).fetchall()
+        return [_format_place(r) for r in rows]
+
+
+@router.post("/stories/{story_id}/places", status_code=201)
+def create_place(story_id: str, payload: PlaceCreate) -> dict:
+    now = utc_now()
+    place_id = new_id()
+    with db_session() as conn:
+        if not conn.execute("SELECT 1 FROM stories WHERE id = ?", (story_id,)).fetchone():
+            raise HTTPException(status_code=404, detail="Story not found")
+        conn.execute(
+            """
+            INSERT INTO places (
+                id, story_id, name, aliases, description, atmosphere, rules_or_notes,
+                created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                place_id,
+                story_id,
+                payload.name.strip(),
+                dump_json_list(payload.aliases),
+                payload.description.strip(),
+                payload.atmosphere.strip(),
+                payload.rules_or_notes.strip(),
+                now,
+                now,
+            ),
+        )
+        sync_fts_entry(
+            conn,
+            story_id,
+            "place",
+            place_id,
+            payload.name.strip(),
+            f"{payload.description}\n{payload.atmosphere}\n{payload.rules_or_notes}",
+        )
+        row = conn.execute("SELECT * FROM places WHERE id = ?", (place_id,)).fetchone()
+        return _format_place(row)
+
+
+@router.patch("/places/{place_id}")
+def update_place(place_id: str, payload: PlaceUpdate) -> dict:
+    data = payload.model_dump(exclude_none=True)
+    with db_session() as conn:
+        existing = conn.execute("SELECT * FROM places WHERE id = ?", (place_id,)).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Place not found")
+        if "aliases" in data:
+            data["aliases"] = dump_json_list(data["aliases"])
+        if data:
+            data["updated_at"] = utc_now()
+            cols = ", ".join(f"{k} = ?" for k in data.keys())
+            conn.execute(f"UPDATE places SET {cols} WHERE id = ?", (*data.values(), place_id))
+        row = conn.execute("SELECT * FROM places WHERE id = ?", (place_id,)).fetchone()
+        sync_fts_entry(
+            conn,
+            row["story_id"],
+            "place",
+            place_id,
+            row["name"],
+            f"{row['description']}\n{row['atmosphere']}\n{row['rules_or_notes']}",
+        )
+        return _format_place(row)
+
+
+@router.delete("/places/{place_id}")
+def delete_place(place_id: str) -> dict:
+    with db_session() as conn:
+        existing = conn.execute("SELECT id FROM places WHERE id = ?", (place_id,)).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Place not found")
+        delete_fts_entry(conn, "place", place_id)
+        conn.execute("DELETE FROM places WHERE id = ?", (place_id,))
+        return {"deleted": True, "id": place_id}
+
+
+# --- Lorebook ---
+
+@router.get("/stories/{story_id}/lore")
+def list_lore(story_id: str) -> list[dict]:
+    with db_session() as conn:
+        rows = conn.execute(
+            "SELECT * FROM lore_entries WHERE story_id = ? ORDER BY pinned DESC, updated_at DESC",
+            (story_id,),
+        ).fetchall()
+        return [_format_lore(r) for r in rows]
+
+
+@router.post("/stories/{story_id}/lore", status_code=201)
+def create_lore(story_id: str, payload: LoreCreate) -> dict:
+    now = utc_now()
+    lore_id = new_id()
+    with db_session() as conn:
+        if not conn.execute("SELECT 1 FROM stories WHERE id = ?", (story_id,)).fetchone():
+            raise HTTPException(status_code=404, detail="Story not found")
+        conn.execute(
+            """
+            INSERT INTO lore_entries (
+                id, story_id, title, category, keywords, content, status, pinned,
+                created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                lore_id,
+                story_id,
+                payload.title.strip(),
+                payload.category.strip() or "lore",
+                dump_json_list(payload.keywords),
+                payload.content.strip(),
+                payload.status,
+                1 if payload.pinned else 0,
+                now,
+                now,
+            ),
+        )
+        sync_fts_entry(conn, story_id, "lore", lore_id, payload.title.strip(), payload.content.strip())
+        row = conn.execute("SELECT * FROM lore_entries WHERE id = ?", (lore_id,)).fetchone()
+        return _format_lore(row)
+
+
+@router.patch("/lore/{lore_id}")
+def update_lore(lore_id: str, payload: LoreUpdate) -> dict:
+    data = payload.model_dump(exclude_none=True)
+    with db_session() as conn:
+        existing = conn.execute("SELECT * FROM lore_entries WHERE id = ?", (lore_id,)).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Lore entry not found")
+        if "keywords" in data:
+            data["keywords"] = dump_json_list(data["keywords"])
+        if "pinned" in data:
+            data["pinned"] = 1 if data["pinned"] else 0
+        if data:
+            data["updated_at"] = utc_now()
+            cols = ", ".join(f"{k} = ?" for k in data.keys())
+            conn.execute(f"UPDATE lore_entries SET {cols} WHERE id = ?", (*data.values(), lore_id))
+        row = conn.execute("SELECT * FROM lore_entries WHERE id = ?", (lore_id,)).fetchone()
+        sync_fts_entry(conn, row["story_id"], "lore", lore_id, row["title"], row["content"])
+        return _format_lore(row)
+
+
+@router.delete("/lore/{lore_id}")
+def delete_lore(lore_id: str) -> dict:
+    with db_session() as conn:
+        existing = conn.execute("SELECT id FROM lore_entries WHERE id = ?", (lore_id,)).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Lore entry not found")
+        delete_fts_entry(conn, "lore", lore_id)
+        conn.execute("DELETE FROM lore_entries WHERE id = ?", (lore_id,))
+        return {"deleted": True, "id": lore_id}

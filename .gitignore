@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Tauri / Rust
+frontend/src-tauri/target/
+frontend/src-tauri/gen/
+
+# Local runtime data, shortcuts & secrets
+data/
+*.db
+*.db-wal
+*.db-shm
+*.lnk
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db

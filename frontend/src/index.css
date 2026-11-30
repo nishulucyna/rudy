@@ -1,0 +1,206 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   Rudy — "About You" Editorial Design System
+   Dark Mode:  Silver-Halide & Warm Tungsten Haze
+   Light Mode: Lyric Sheet & Bone Cotton Paper
+   ========================================================================== */
+
+:root,
+[data-theme="dark"] {
+  --bg-canvas: #0b0b0e;
+  --bg-elevated: #121216;
+  --bg-surface: rgba(20, 20, 25, 0.78);
+  --bg-surface-solid: #16161b;
+  --bg-hover: rgba(255, 255, 255, 0.045);
+  --bg-active: rgba(200, 165, 117, 0.11);
+
+  --ink-primary: #eae6df;
+  --ink-secondary: #a29d94;
+  --ink-muted: #6c6861;
+
+  --accent: #c8a575;
+  --accent-soft: rgba(200, 165, 117, 0.16);
+  --accent-glow: rgba(200, 165, 117, 0.08);
+  --mist: #8c99a8;
+  --mist-soft: rgba(140, 153, 168, 0.14);
+  --danger: #c96f6b;
+  --success: #86a789;
+
+  --border-hairline: rgba(234, 230, 223, 0.075);
+  --border-strong: rgba(234, 230, 223, 0.15);
+  --border-accent: rgba(200, 165, 117, 0.38);
+
+  --haze-top: radial-gradient(ellipse 68% 42% at 50% 0%, rgba(200, 165, 117, 0.06), transparent 72%);
+  --haze-bottom: radial-gradient(ellipse 52% 32% at 50% 100%, rgba(140, 153, 168, 0.05), transparent 75%);
+  --grain-opacity: 0.032;
+  --shadow-float: 0 18px 48px -12px rgba(0, 0, 0, 0.65);
+}
+
+[data-theme="light"] {
+  --bg-canvas: #f4f0e8;
+  --bg-elevated: #ede8de;
+  --bg-surface: rgba(249, 246, 240, 0.85);
+  --bg-surface-solid: #f8f5ef;
+  --bg-hover: rgba(28, 27, 25, 0.045);
+  --bg-active: rgba(142, 107, 62, 0.10);
+
+  --ink-primary: #1d1b18;
+  --ink-secondary: #5c574f;
+  --ink-muted: #8a847a;
+
+  --accent: #8e6b3e;
+  --accent-soft: rgba(142, 107, 62, 0.13);
+  --accent-glow: rgba(142, 107, 62, 0.06);
+  --mist: #5d6e7f;
+  --mist-soft: rgba(93, 110, 127, 0.12);
+  --danger: #a84b47;
+  --success: #4a7856;
+
+  --border-hairline: rgba(29, 27, 24, 0.09);
+  --border-strong: rgba(29, 27, 24, 0.18);
+  --border-accent: rgba(142, 107, 62, 0.42);
+
+  --haze-top: radial-gradient(ellipse 70% 42% at 50% 0%, rgba(176, 141, 94, 0.09), transparent 72%);
+  --haze-bottom: radial-gradient(ellipse 52% 32% at 50% 100%, rgba(93, 110, 127, 0.06), transparent 75%);
+  --grain-opacity: 0.024;
+  --shadow-float: 0 16px 40px -14px rgba(42, 35, 24, 0.14);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 260ms ease, color 260ms ease;
+  overflow: hidden;
+}
+
+/* Ambient nocturnal tungsten / soft bone-paper haze */
+.rudy-atmosphere {
+  background-color: var(--bg-canvas);
+  background-image: var(--haze-top), var(--haze-bottom);
+  transition: background-color 260ms ease, color 260ms ease;
+}
+
+/* Ultra-subtle analog 35mm film grain overlay */
+.rudy-grain::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  opacity: var(--grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Typography utilities */
+.font-display {
+  font-family: "Cormorant Garamond", "Georgia", serif;
+}
+
+.font-prose {
+  font-family: "Newsreader", "Georgia", "Iowan Old Style", serif;
+}
+
+.font-mono-meta {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Literary prose flow */
+.manuscript-prose {
+  font-family: "Newsreader", "Georgia", serif;
+  font-size: 1.125rem;
+  line-height: 1.88;
+  letter-spacing: 0.004em;
+  color: var(--ink-primary);
+}
+
+.manuscript-prose p + p {
+  margin-top: 1.1em;
+}
+
+/* Smoked glass / linen floating surfaces */
+.glass-panel {
+  background: var(--bg-surface);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--border-hairline);
+  transition: background-color 220ms ease, border-color 220ms ease;
+}
+
+/* Blinking tungsten writing cursor */
+@keyframes tungstenPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.15;
+  }
+}
+
+.streaming-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.15em;
+  margin-left: 3px;
+  vertical-align: text-bottom;
+  background-color: var(--accent);
+  animation: tungstenPulse 1.05s ease-in-out infinite;
+}
+
+@keyframes gentleFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-passage {
+  animation: gentleFadeIn 320ms ease-out;
+}
+
+/* Whisper-quiet scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-muted);
+}
+
+/* Clean form focus styling */
+input,
+textarea,
+select {
+  color: var(--ink-primary);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-muted);
+}
