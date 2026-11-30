@@ -18,7 +18,7 @@
 - **6-Bucket Context Compiler:** Dynamically assembles `Voice & Rules`, `Active Scene`, `Active Cast`, `Triggered World Notes & FTS5 Archive Recall`, `Prior Scene Summaries`, and `Recent Verbatim Turns` within strict token budgets.
 - **Human-Approved Memory:** Separates immutable character `Core` from evolving `Current State`. Archiving a scene drafts summaries and memory updates for your approval before touching canonical SQLite storage.
 - **Branching & Inline Editing:** Edit any passage in place or write alternate takes as switchable sibling branches.
-- **Hybrid Inference:** Write offline with local **Ollama** models (tuned for 8 GB VRAM laptops) or switch per-turn to **Gemini API** whenever a scene calls for extra depth.
+- **Hybrid Local / API Inference:** Write offline with local **Ollama** models (tuned for 8 GB VRAM laptops) or switch per-turn to **API** mode (Gemini 4 Hydrogen, Argon, Neon, Carbon) whenever a scene calls for extra depth.
 
 ## Project Structure
 

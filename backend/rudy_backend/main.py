@@ -19,7 +19,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="Rudy Storytelling Engine", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="Rudy Storytelling Engine", version="0.2.1", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -40,7 +40,7 @@ app.add_middleware(
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"status": "ok", "app": "rudy", "version": "0.2.0"}
+    return {"status": "ok", "app": "rudy", "version": "0.2.1"}
 
 
 app.include_router(stories.router)
