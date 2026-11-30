@@ -72,38 +72,36 @@ export function Composer({
           className="mt-2 pt-2 flex items-center justify-between gap-2"
           style={{ borderTop: "1px solid var(--border-hairline)" }}
         >
-          {/* Quiet understated voice source switcher */}
-          <div className="flex items-center gap-3">
-            <div className="inline-flex items-center gap-1 font-mono-meta text-[10px] tracking-wider">
-              <button
-                type="button"
-                onClick={() => onChangeProvider("ollama")}
-                className="px-2 py-0.5 rounded transition-colors cursor-pointer"
-                style={{
-                  background: provider === "ollama" ? "var(--bg-active)" : "transparent",
-                  color: provider === "ollama" ? "var(--ink-primary)" : "var(--ink-muted)",
-                }}
-              >
-                Local
-              </button>
-              <span style={{ color: "var(--ink-muted)" }}>/</span>
-              <button
-                type="button"
-                onClick={() => onChangeProvider("gemini")}
-                title={
-                  geminiConfigured
-                    ? "Use Gemini for this turn"
-                    : "Add Gemini API key in Settings"
-                }
-                className="px-2 py-0.5 rounded transition-colors cursor-pointer"
-                style={{
-                  background: provider === "gemini" ? "var(--bg-active)" : "transparent",
-                  color: provider === "gemini" ? "var(--ink-primary)" : "var(--ink-muted)",
-                }}
-              >
-                Gemini
-              </button>
-            </div>
+          {/* Quiet Local / API switcher */}
+          <div className="inline-flex items-center gap-1 font-mono-meta text-[10px] tracking-wider">
+            <button
+              type="button"
+              onClick={() => onChangeProvider("ollama")}
+              className="px-2 py-0.5 rounded transition-colors cursor-pointer"
+              style={{
+                background: provider === "ollama" ? "var(--bg-active)" : "transparent",
+                color: provider === "ollama" ? "var(--ink-primary)" : "var(--ink-muted)",
+              }}
+            >
+              Local
+            </button>
+            <span style={{ color: "var(--ink-muted)" }}>/</span>
+            <button
+              type="button"
+              onClick={() => onChangeProvider("gemini")}
+              title={
+                geminiConfigured
+                  ? "Use API model for this turn"
+                  : "Add an API key in Settings"
+              }
+              className="px-2 py-0.5 rounded transition-colors cursor-pointer"
+              style={{
+                background: provider === "gemini" ? "var(--bg-active)" : "transparent",
+                color: provider === "gemini" ? "var(--ink-primary)" : "var(--ink-muted)",
+              }}
+            >
+              API
+            </button>
           </div>
 
           <div className="flex items-center gap-2.5">

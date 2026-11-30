@@ -7,10 +7,13 @@ from google.genai import types
 
 from .base import GenerationParams, LLMProvider
 
-RECOMMENDED_GEMINI_MODELS = [
-    {"id": "gemini-2.5-flash", "label": "Gemini 2.5 Flash", "meta": "Fast · Strong prose & scene commits"},
-    {"id": "gemini-2.5-pro", "label": "Gemini 2.5 Pro", "meta": "Deepest nuance & complex ensembles"},
-    {"id": "gemini-2.5-flash-lite", "label": "Gemini 2.5 Flash-Lite", "meta": "Lightweight · High rate limit"},
+RECOMMENDED_API_MODELS = [
+    {"id": "gemini-4-hydrogen", "label": "Gemini 4 Hydrogen", "meta": "Fast everyday · Free tier"},
+    {"id": "gemini-4-argon", "label": "Gemini 4 Argon", "meta": "Efficient reasoning · Lower spend"},
+    {"id": "gemini-4-neon", "label": "Gemini 4 Neon", "meta": "Balanced depth & nuance"},
+    {"id": "gemini-4-carbon", "label": "Gemini 4 Carbon", "meta": "Flagship prose & complex ensembles"},
+    {"id": "gemini-3.8-flash", "label": "Gemini 3.8 Flash", "meta": "Fast stable Flash"},
+    {"id": "gemini-3.5-flash-lite", "label": "Gemini 3.5 Flash-Lite", "meta": "Lightweight & quick"},
 ]
 
 
@@ -23,12 +26,37 @@ class GeminiProvider(LLMProvider):
     def _client(self) -> genai.Client:
         if not self.api_key:
             raise RuntimeError(
-                "Gemini API key is not configured. Add your key in Settings to use Gemini."
+                "API key is not configured. Add your API key in Settings to use API mode."
             )
         return genai.Client(api_key=self.api_key)
 
     async def list_models(self) -> list[dict[str, str]]:
-        return list(RECOMMENDED_GEMINI_MODELS)
+        models = list(RECOMMENDED_API_MODELS)
+        seen = {m["id"] for m in models}
+        if not self.api_key:
+            return models
+        try:
+            client = self._client()
+            pager = await client.aio.models.list()
+            async for item in pager:
+                raw_name = getattr(item, "name", "") or ""
+                model_id = raw_name.removeprefix("models/")
+                if not model_id or model_id in seen:
+                    continue
+                lowered = model_id.lower()
+                if not lowered.startswith("gemini-"):
+                    continue
+                if any(
+                    skip in lowered
+                    for skip in ("embedding", "tts", "live", "image", "omni", "transcribe", "aqa", "bisociative")
+                ):
+                    continue
+                display = getattr(item, "display_name", None) or model_id
+                models.append({"id": model_id, "label": display, "meta": "Available via key"})
+                seen.add(model_id)
+        except Exception:
+            pass
+        return models
 
     @staticmethod
     def _to_gemini_contents(messages: list[dict[str, str]]) -> list[types.Content]:
@@ -58,7 +86,7 @@ class GeminiProvider(LLMProvider):
         params: GenerationParams,
     ) -> AsyncIterator[str]:
         client = self._client()
-        model_name = params.model or "gemini-2.5-flash"
+        model_name = params.model or "gemini-4-hydrogen"
         config = types.GenerateContentConfig(
             system_instruction=system_prompt,
             temperature=params.temperature,
@@ -83,7 +111,7 @@ class GeminiProvider(LLMProvider):
         params: GenerationParams,
     ) -> str:
         client = self._client()
-        model_name = params.model or "gemini-2.5-flash"
+        model_name = params.model or "gemini-4-hydrogen"
         config = types.GenerateContentConfig(
             system_instruction=system_prompt,
             temperature=min(0.4, params.temperature),

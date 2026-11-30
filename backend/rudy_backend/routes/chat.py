@@ -40,7 +40,7 @@ def _resolve_provider_and_params(
     provider_name = requested_provider or settings.get("default_provider") or "ollama"
     if provider_name == "gemini":
         provider = GeminiProvider(settings.get("gemini_api_key", ""))
-        model_name = requested_model or settings.get("gemini_model") or "gemini-2.5-flash"
+        model_name = requested_model or settings.get("gemini_model") or "gemini-4-hydrogen"
         ctx_tokens = int(settings.get("gemini_context_tokens", "24000"))
     else:
         provider_name = "ollama"

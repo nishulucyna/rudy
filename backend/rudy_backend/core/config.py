@@ -32,7 +32,7 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "ollama_model": "",
     "ollama_context_tokens": "6500",
     "gemini_api_key": "",
-    "gemini_model": "gemini-2.5-flash",
+    "gemini_model": "gemini-4-hydrogen",
     "gemini_context_tokens": "24000",
     "default_provider": "ollama",
     "temperature": "0.82",

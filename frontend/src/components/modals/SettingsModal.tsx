@@ -16,6 +16,109 @@ const fieldStyle: React.CSSProperties = {
   border: "1px solid var(--border-hairline)",
 };
 
+const SAMPLING_PRESETS = [
+  {
+    id: "grounded",
+    label: "Grounded",
+    temperature: 0.62,
+    topP: 0.85,
+    repeatPenalty: 1.1,
+    maxOutput: 600,
+  },
+  {
+    id: "balanced",
+    label: "Balanced",
+    temperature: 0.82,
+    topP: 0.92,
+    repeatPenalty: 1.12,
+    maxOutput: 750,
+  },
+  {
+    id: "dreamlike",
+    label: "Dreamlike",
+    temperature: 1.05,
+    topP: 0.96,
+    repeatPenalty: 1.16,
+    maxOutput: 1000,
+  },
+] as const;
+
+interface PolaroidSliderProps {
+  label: string;
+  description: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  leftLabel: string;
+  rightLabel: string;
+  displayValue: string;
+  onChange: (val: number) => void;
+}
+
+function PolaroidSlider({
+  label,
+  description,
+  value,
+  min,
+  max,
+  step,
+  leftLabel,
+  rightLabel,
+  displayValue,
+  onChange,
+}: PolaroidSliderProps) {
+  return (
+    <div className="p-3.5 rounded polaroid-card space-y-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <div>
+          <div className="font-display text-base italic leading-tight">{label}</div>
+          <p className="text-[11px] mt-0.5 leading-snug" style={{ color: "var(--ink-muted)" }}>
+            {description}
+          </p>
+        </div>
+        <span
+          className="font-mono-meta text-[11px] px-2 py-0.5 rounded shrink-0"
+          style={{
+            background: "var(--bg-hover)",
+            color: "var(--ink-primary)",
+            border: "1px solid var(--border-hairline)",
+          }}
+        >
+          {displayValue}
+        </span>
+      </div>
+
+      <div className="pt-1">
+        <div className="relative flex items-center">
+          {/* Subtle analog center tick */}
+          <span
+            className="pointer-events-none absolute left-1/2 -translate-x-1/2 w-px h-2.5"
+            style={{ background: "var(--border-strong)" }}
+          />
+          <input
+            type="range"
+            min={min}
+            max={max}
+            step={step}
+            value={value}
+            onChange={(e) => onChange(parseFloat(e.target.value))}
+            className="polaroid-slider relative z-10"
+          />
+        </div>
+
+        <div
+          className="flex items-center justify-between font-mono-meta text-[9px] uppercase tracking-[0.12em] mt-1"
+          style={{ color: "var(--ink-muted)" }}
+        >
+          <span>{leftLabel}</span>
+          <span>{rightLabel}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function SettingsModal({
   data,
   telemetry,
@@ -27,13 +130,23 @@ export function SettingsModal({
   const [ollamaUrl, setOllamaUrl] = useState(s.ollama_url);
   const [ollamaModel, setOllamaModel] = useState(s.ollama_model);
   const [ollamaCtx, setOllamaCtx] = useState(s.ollama_context_tokens);
-  const [geminiKey, setGeminiKey] = useState("");
-  const [geminiModel, setGeminiModel] = useState(s.gemini_model);
-  const [geminiCtx, setGeminiCtx] = useState(s.gemini_context_tokens);
-  const [temperature, setTemperature] = useState(s.temperature);
-  const [topP, setTopP] = useState(s.top_p);
-  const [repeatPenalty, setRepeatPenalty] = useState(s.repeat_penalty);
-  const [maxOutput, setMaxOutput] = useState(s.max_output_tokens);
+  const [apiKey, setApiKey] = useState("");
+  const [apiModel, setApiModel] = useState(s.gemini_model);
+  const [apiCtx, setApiCtx] = useState(s.gemini_context_tokens);
+
+  const [temperature, setTemperature] = useState(
+    Math.min(1.4, Math.max(0.2, parseFloat(s.temperature) || 0.82)),
+  );
+  const [topP, setTopP] = useState(
+    Math.min(1.0, Math.max(0.5, parseFloat(s.top_p) || 0.92)),
+  );
+  const [repeatPenalty, setRepeatPenalty] = useState(
+    Math.min(1.35, Math.max(1.0, parseFloat(s.repeat_penalty) || 1.12)),
+  );
+  const [maxOutput, setMaxOutput] = useState(
+    Math.min(2000, Math.max(200, parseInt(s.max_output_tokens, 10) || 700)),
+  );
+
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
@@ -48,6 +161,20 @@ export function SettingsModal({
     }
   };
 
+  const applyPreset = (preset: (typeof SAMPLING_PRESETS)[number]) => {
+    setTemperature(preset.temperature);
+    setTopP(preset.topP);
+    setRepeatPenalty(preset.repeatPenalty);
+    setMaxOutput(preset.maxOutput);
+  };
+
+  const activePresetId = SAMPLING_PRESETS.find(
+    (p) =>
+      Math.abs(p.temperature - temperature) < 0.015 &&
+      Math.abs(p.topP - topP) < 0.015 &&
+      Math.abs(p.repeatPenalty - repeatPenalty) < 0.015,
+  )?.id;
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -56,19 +183,19 @@ export function SettingsModal({
         ollama_url: ollamaUrl.trim(),
         ollama_model: ollamaModel,
         ollama_context_tokens: ollamaCtx,
-        gemini_model: geminiModel,
-        gemini_context_tokens: geminiCtx,
-        temperature,
-        top_p: topP,
-        repeat_penalty: repeatPenalty,
-        max_output_tokens: maxOutput,
+        gemini_model: apiModel,
+        gemini_context_tokens: apiCtx,
+        temperature: temperature.toFixed(2),
+        top_p: topP.toFixed(2),
+        repeat_penalty: repeatPenalty.toFixed(2),
+        max_output_tokens: String(maxOutput),
       };
-      if (geminiKey.trim()) {
-        payload.gemini_api_key = geminiKey.trim();
+      if (apiKey.trim()) {
+        payload.gemini_api_key = apiKey.trim();
       }
       const next = await api.updateSettings(payload);
       onUpdated(next);
-      setGeminiKey("");
+      setApiKey("");
       setSavedToast(true);
       setTimeout(() => setSavedToast(false), 1800);
     } finally {
@@ -76,7 +203,7 @@ export function SettingsModal({
     }
   };
 
-  const handleClearGeminiKey = async () => {
+  const handleClearApiKey = async () => {
     const next = await api.updateSettings({ clear_gemini_key: true });
     onUpdated(next);
   };
@@ -92,6 +219,8 @@ export function SettingsModal({
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  const hasCurrentApiModelInList = data.gemini.models.some((m) => m.id === apiModel);
 
   return (
     <div
@@ -115,7 +244,7 @@ export function SettingsModal({
           <div>
             <h2 className="font-display text-2xl italic font-normal">Settings</h2>
             <p className="text-xs mt-0.5" style={{ color: "var(--ink-muted)" }}>
-              Models, prose sampling, and local archive backups.
+              Local & API models, prose feel, and archive backups.
             </p>
           </div>
           <button
@@ -128,13 +257,111 @@ export function SettingsModal({
           </button>
         </div>
 
-        <form onSubmit={handleSave} className="p-6 overflow-y-auto space-y-6">
-          {/* LOCAL OLLAMA */}
-          <section className="space-y-3">
+        <form onSubmit={handleSave} className="p-6 overflow-y-auto space-y-7">
+          {/* PROSE FEEL / POLAROID SAMPLING PANEL */}
+          <section className="space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="font-mono-meta text-[11px] uppercase tracking-[0.16em]">
+                  Prose Feel
+                </div>
+                <p className="text-[11px] mt-0.5" style={{ color: "var(--ink-muted)" }}>
+                  Tune how restrained or inventive Rudy writes.
+                </p>
+              </div>
+
+              {/* Matte Polaroid Mood Presets */}
+              <div
+                className="inline-flex p-0.5 rounded"
+                style={{
+                  background: "var(--bg-elevated)",
+                  border: "1px solid var(--border-hairline)",
+                }}
+              >
+                {SAMPLING_PRESETS.map((preset) => {
+                  const isActive = activePresetId === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => applyPreset(preset)}
+                      className="px-2.5 py-1 rounded-sm font-mono-meta text-[10px] tracking-wider transition-colors cursor-pointer"
+                      style={{
+                        background: isActive ? "var(--ink-primary)" : "transparent",
+                        color: isActive ? "var(--bg-canvas)" : "var(--ink-muted)",
+                      }}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <PolaroidSlider
+                label="Temperature"
+                description="How predictable or surprising the prose and twists feel."
+                value={temperature}
+                min={0.2}
+                max={1.4}
+                step={0.02}
+                leftLabel="Steady & Faithful"
+                rightLabel="Wild & Inventive"
+                displayValue={temperature.toFixed(2)}
+                onChange={setTemperature}
+              />
+
+              <PolaroidSlider
+                label="Word Choice"
+                description="Narrows or widens the vocabulary drawn from for each line."
+                value={topP}
+                min={0.5}
+                max={1.0}
+                step={0.01}
+                leftLabel="Tight & Direct"
+                rightLabel="Rich & Varied"
+                displayValue={topP.toFixed(2)}
+                onChange={setTopP}
+              />
+
+              <PolaroidSlider
+                label="Freshness"
+                description="Steers the writer away from repeating recent phrases."
+                value={repeatPenalty}
+                min={1.0}
+                max={1.35}
+                step={0.01}
+                leftLabel="Natural Echo"
+                rightLabel="Strict Freshness"
+                displayValue={repeatPenalty.toFixed(2)}
+                onChange={setRepeatPenalty}
+              />
+
+              <PolaroidSlider
+                label="Passage Length"
+                description="Maximum room given to each reply before it pauses."
+                value={maxOutput}
+                min={200}
+                max={2000}
+                step={50}
+                leftLabel="Brief Beat"
+                rightLabel="Long Chapter"
+                displayValue={`${maxOutput} tok`}
+                onChange={(v) => setMaxOutput(Math.round(v))}
+              />
+            </div>
+          </section>
+
+          {/* LOCAL MODEL */}
+          <section
+            className="space-y-3 pt-5"
+            style={{ borderTop: "1px solid var(--border-hairline)" }}
+          >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <span className="font-mono-meta text-[11px] uppercase tracking-[0.16em]">
-                  Local Model (Ollama)
+                  Local
                 </span>
                 <span
                   className="font-mono-meta text-[10px]"
@@ -157,7 +384,7 @@ export function SettingsModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-                  Ollama URL
+                  Server URL
                 </label>
                 <input
                   value={ollamaUrl}
@@ -168,7 +395,7 @@ export function SettingsModal({
               </div>
               <div>
                 <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-                  Local Context Tokens
+                  Context Window
                 </label>
                 <input
                   type="number"
@@ -205,7 +432,7 @@ export function SettingsModal({
                 <input
                   value={ollamaModel}
                   onChange={(e) => setOllamaModel(e.target.value)}
-                  placeholder="Start Ollama and pull a model (e.g. ollama pull gemma4:e4b)"
+                  placeholder="Start Ollama and pull a model (e.g. gemma4:e4b)"
                   className="w-full px-3 py-2 rounded text-xs font-mono-meta focus:outline-none"
                   style={fieldStyle}
                 />
@@ -213,20 +440,22 @@ export function SettingsModal({
             </div>
           </section>
 
-          {/* CLOUD GEMINI */}
+          {/* API MODEL */}
           <section
-            className="space-y-3 pt-4"
+            className="space-y-3 pt-5"
             style={{ borderTop: "1px solid var(--border-hairline)" }}
           >
-            <div className="flex items-center gap-2.5">
-              <span className="font-mono-meta text-[11px] uppercase tracking-[0.16em]">
-                Gemini API (Optional)
-              </span>
-              {s.has_gemini_key && (
-                <span className="font-mono-meta text-[10px]" style={{ color: "var(--ink-muted)" }}>
-                  · saved ({s.gemini_api_key_masked})
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="font-mono-meta text-[11px] uppercase tracking-[0.16em]">
+                  API
                 </span>
-              )}
+                {s.has_gemini_key && (
+                  <span className="font-mono-meta text-[10px]" style={{ color: "var(--ink-muted)" }}>
+                    · key saved ({s.gemini_api_key_masked})
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -237,16 +466,16 @@ export function SettingsModal({
                 <div className="flex gap-1.5">
                   <input
                     type="password"
-                    value={geminiKey}
-                    onChange={(e) => setGeminiKey(e.target.value)}
-                    placeholder={s.has_gemini_key ? "Enter new key to replace…" : "AIza…"}
+                    value={apiKey}
+                    onChange={(e) => setApiKey(e.target.value)}
+                    placeholder={s.has_gemini_key ? "Enter new key to replace…" : "Paste key…"}
                     className="flex-1 px-3 py-2 rounded text-xs font-mono-meta focus:outline-none"
                     style={fieldStyle}
                   />
                   {s.has_gemini_key && (
                     <button
                       type="button"
-                      onClick={handleClearGeminiKey}
+                      onClick={handleClearApiKey}
                       className="px-2.5 py-1 rounded text-[11px] cursor-pointer"
                       style={{ color: "var(--danger)", border: "1px solid var(--border-hairline)" }}
                     >
@@ -258,15 +487,15 @@ export function SettingsModal({
 
               <div>
                 <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-                  Gemini Context Tokens
+                  Context Window
                 </label>
                 <input
                   type="number"
                   min={4096}
                   max={128000}
                   step={2000}
-                  value={geminiCtx}
-                  onChange={(e) => setGeminiCtx(e.target.value)}
+                  value={apiCtx}
+                  onChange={(e) => setApiCtx(e.target.value)}
                   className="w-full px-3 py-2 rounded text-xs font-mono-meta focus:outline-none"
                   style={fieldStyle}
                 />
@@ -275,14 +504,17 @@ export function SettingsModal({
 
             <div>
               <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-                Gemini Model
+                Active API Model
               </label>
               <select
-                value={geminiModel}
-                onChange={(e) => setGeminiModel(e.target.value)}
+                value={apiModel}
+                onChange={(e) => setApiModel(e.target.value)}
                 className="w-full px-3 py-2 rounded text-xs focus:outline-none"
                 style={fieldStyle}
               >
+                {!hasCurrentApiModelInList && apiModel && (
+                  <option value={apiModel}>{apiModel}</option>
+                )}
                 {data.gemini.models.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.label} — {m.meta}
@@ -292,41 +524,9 @@ export function SettingsModal({
             </div>
           </section>
 
-          {/* SAMPLING PARAMETERS */}
+          {/* HARDWARE & ARCHIVE */}
           <section
-            className="space-y-3 pt-4"
-            style={{ borderTop: "1px solid var(--border-hairline)" }}
-          >
-            <div className="font-mono-meta text-[11px] uppercase tracking-[0.16em]">
-              Sampling
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[
-                { label: "Temperature", value: temperature, set: setTemperature, step: "0.02" },
-                { label: "Top-P", value: topP, set: setTopP, step: "0.02" },
-                { label: "Repeat Penalty", value: repeatPenalty, set: setRepeatPenalty, step: "0.02" },
-                { label: "Max Tokens", value: maxOutput, set: setMaxOutput, step: "50" },
-              ].map((item) => (
-                <div key={item.label}>
-                  <label className="block font-mono-meta text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--ink-muted)" }}>
-                    {item.label}
-                  </label>
-                  <input
-                    type="number"
-                    step={item.step}
-                    value={item.value}
-                    onChange={(e) => item.set(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded text-xs font-mono-meta focus:outline-none"
-                    style={fieldStyle}
-                  />
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* HARDWARE & VAULT (quietly tucked into Settings) */}
-          <section
-            className="pt-4 space-y-3"
+            className="pt-5 space-y-3"
             style={{ borderTop: "1px solid var(--border-hairline)" }}
           >
             {telemetry && (

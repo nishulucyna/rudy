@@ -179,6 +179,10 @@ def init_db() -> None:
                 "INSERT OR IGNORE INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)",
                 (key, value, now),
             )
+        conn.execute(
+            "UPDATE app_settings SET value = 'gemini-4-hydrogen', updated_at = ? WHERE key = 'gemini_model' AND value IN ('gemini-2.5-flash', 'gemini-2.5-pro')",
+            (now,),
+        )
 
 
 def get_all_settings(conn: sqlite3.Connection) -> dict[str, str]:

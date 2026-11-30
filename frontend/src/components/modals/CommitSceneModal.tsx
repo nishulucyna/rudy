@@ -134,7 +134,7 @@ export function CommitSceneModal({
                   color: provider === "gemini" ? "var(--ink-primary)" : "var(--ink-muted)",
                 }}
               >
-                Gemini
+                API
               </button>
             </div>
 

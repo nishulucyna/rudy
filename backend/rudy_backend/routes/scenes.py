@@ -158,7 +158,7 @@ async def propose_scene_commit(scene_id: str, payload: CommitSceneGenerateReques
     provider_name = payload.provider or settings.get("default_provider") or "ollama"
     if provider_name == "gemini":
         provider = GeminiProvider(settings.get("gemini_api_key", ""))
-        model_name = payload.model or settings.get("gemini_model") or "gemini-2.5-flash"
+        model_name = payload.model or settings.get("gemini_model") or "gemini-4-hydrogen"
         ctx_tokens = int(settings.get("gemini_context_tokens", "24000"))
     else:
         provider = OllamaProvider(settings.get("ollama_url", "http://127.0.0.1:11434"))
