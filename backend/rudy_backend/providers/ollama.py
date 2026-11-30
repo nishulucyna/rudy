@@ -59,6 +59,7 @@ class OllamaProvider(LLMProvider):
             "model": params.model,
             "messages": ollama_messages,
             "stream": True,
+            "think": False,
             "options": {
                 "num_ctx": params.context_tokens,
                 "temperature": params.temperature,
