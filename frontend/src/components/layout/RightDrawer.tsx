@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
-import type { Character, ContextPreview, Place, Scene } from "../types";
+import type { Character, ContextPreview, Place, Scene } from "../../types";
 
 interface RightDrawerProps {
   scene: Scene | null;

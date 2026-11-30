@@ -6,8 +6,8 @@ from typing import AsyncIterator
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
-from ..context_compiler import compile_scene_context, get_active_branch_messages
-from ..database import (
+from ..core.context_compiler import compile_scene_context, get_active_branch_messages
+from ..core.database import (
     db_session,
     delete_fts_entry,
     estimate_tokens,
@@ -16,7 +16,7 @@ from ..database import (
     sync_fts_entry,
     utc_now,
 )
-from ..models import (
+from ..core.schemas import (
     ActivateBranchRequest,
     ContextPreviewRequest,
     EditMessageRequest,

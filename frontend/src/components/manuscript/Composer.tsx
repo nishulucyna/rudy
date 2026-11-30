@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { ArrowUp, Square } from "lucide-react";
-import type { ProviderKind } from "../types";
+import type { ProviderKind } from "../../types";
 
 interface ComposerProps {
   value: string;

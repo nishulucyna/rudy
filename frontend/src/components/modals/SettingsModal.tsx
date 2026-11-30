@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check, Download, RefreshCw, X } from "lucide-react";
-import { api } from "../api/client";
-import type { SettingsPayload, Story, SystemTelemetry } from "../types";
+import { api } from "../../api/client";
+import type { SettingsPayload, Story, SystemTelemetry } from "../../types";
 
 interface SettingsModalProps {
   data: SettingsPayload;

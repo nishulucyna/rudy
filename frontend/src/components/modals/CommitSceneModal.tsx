@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
-import { api } from "../api/client";
-import type { CanonProposal, ProviderKind, Scene } from "../types";
+import { api } from "../../api/client";
+import type { CanonProposal, ProviderKind, Scene } from "../../types";
 
 interface CommitSceneModalProps {
   scene: Scene;

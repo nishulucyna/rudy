@@ -8,7 +8,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { Character, Message, Place, Scene, Story } from "../types";
+import type { Character, Message, Place, Scene, Story } from "../../types";
 
 interface ManuscriptViewProps {
   story: Story | null;

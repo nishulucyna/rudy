@@ -8,8 +8,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from .config import BACKEND_HOST, BACKEND_PORT
-from .database import init_db
+from .core.config import BACKEND_HOST, BACKEND_PORT
+from .core.database import init_db
 from .routes import chat, entities, scenes, settings, stories
 
 
@@ -19,7 +19,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="Rudy Storytelling Engine", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Rudy Storytelling Engine", version="0.2.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -40,7 +40,7 @@ app.add_middleware(
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"status": "ok", "app": "rudy"}
+    return {"status": "ok", "app": "rudy", "version": "0.2.0"}
 
 
 app.include_router(stories.router)

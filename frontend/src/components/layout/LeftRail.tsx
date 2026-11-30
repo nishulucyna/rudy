@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BookOpen, Check, Compass, Feather, MapPin, Pin, Plus, Trash2, User } from "lucide-react";
-import type { Character, LoreEntry, Place, Scene, Story } from "../types";
+import type { Character, LoreEntry, Place, Scene, Story } from "../../types";
 
 type RailTab = "scenes" | "cast" | "places" | "lore";
 

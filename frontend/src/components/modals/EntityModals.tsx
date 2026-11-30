@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Trash2, X } from "lucide-react";
-import type { Character, LoreEntry, Place, Story } from "../types";
+import type { Character, LoreEntry, Place, Story } from "../../types";
 
 function ModalFrame({
   title,

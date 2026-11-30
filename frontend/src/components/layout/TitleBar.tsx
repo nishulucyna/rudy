@@ -8,7 +8,8 @@ import {
   SlidersHorizontal,
   Sun,
 } from "lucide-react";
-import type { Scene, Story, ThemeMode } from "../types";
+import type { Scene, Story, ThemeMode } from "../../types";
+import { RudyMark } from "../common/RudyMark";
 
 interface TitleBarProps {
   story: Story | null;
@@ -48,7 +49,7 @@ export function TitleBar({
         backdropFilter: "blur(18px)",
       }}
     >
-      {/* Left: Sidebar toggle + Rudy wordmark + quiet story title */}
+      {/* Left: Sidebar toggle + Polaroid mark & wordmark */}
       <div className="flex items-center gap-3 min-w-0">
         {!focusMode && (
           <button
@@ -64,16 +65,17 @@ export function TitleBar({
           </button>
         )}
 
-        <div className="flex items-baseline gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <RudyMark size={20} />
           <span
-            className="font-display text-[1.35rem] tracking-wide font-normal italic"
+            className="font-display text-[1.35rem] tracking-wide font-normal italic leading-none"
             style={{ color: "var(--ink-primary)" }}
           >
             rudy
           </span>
           {story && (
             <>
-              <span style={{ color: "var(--ink-muted)" }} className="text-xs">
+              <span style={{ color: "var(--ink-muted)" }} className="text-xs ml-0.5">
                 /
               </span>
               <span

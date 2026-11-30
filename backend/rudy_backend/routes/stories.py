@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from ..database import db_session, new_id, parse_json_list, utc_now
-from ..models import StoryCreate, StoryUpdate
+from ..core.database import db_session, new_id, parse_json_list, utc_now
+from ..core.schemas import StoryCreate, StoryUpdate
 
 router = APIRouter(prefix="/api/stories", tags=["stories"])
 

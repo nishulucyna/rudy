@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from ..database import (
+from ..core.database import (
     db_session,
     delete_fts_entry,
     dump_json_list,
@@ -11,7 +11,7 @@ from ..database import (
     sync_fts_entry,
     utc_now,
 )
-from ..models import (
+from ..core.schemas import (
     CharacterCreate,
     CharacterUpdate,
     LoreCreate,

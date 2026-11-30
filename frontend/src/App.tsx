@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Settings } from "lucide-react";
 import { api, streamRegenerateMessage, streamSendMessage } from "./api/client";
-import { CommitSceneModal } from "./components/CommitSceneModal";
-import { Composer } from "./components/Composer";
+import { RudyMark } from "./components/common/RudyMark";
+import { LeftRail } from "./components/layout/LeftRail";
+import { RightDrawer } from "./components/layout/RightDrawer";
+import { TitleBar } from "./components/layout/TitleBar";
+import { Composer } from "./components/manuscript/Composer";
+import { ManuscriptView } from "./components/manuscript/ManuscriptView";
+import { CommitSceneModal } from "./components/modals/CommitSceneModal";
 import {
   CharacterModal,
   LoreModal,
   NewSceneModal,
   PlaceModal,
   StoryModal,
-} from "./components/EntityModals";
-import { LeftRail } from "./components/LeftRail";
-import { ManuscriptView } from "./components/ManuscriptView";
-import { RightDrawer } from "./components/RightDrawer";
-import { SettingsModal } from "./components/SettingsModal";
-import { TitleBar } from "./components/TitleBar";
+} from "./components/modals/EntityModals";
+import { SettingsModal } from "./components/modals/SettingsModal";
 import type {
   Character,
   ContextPreview,
@@ -154,7 +155,6 @@ export default function App() {
     };
   }, [loadStoryBundle]);
 
-  // Refresh telemetry only while Settings is open so writing stays quiet
   useEffect(() => {
     if (!backendReady || !settingsOpen) return;
     api
@@ -193,7 +193,18 @@ export default function App() {
       refreshContextPreview();
     }, 280);
     return () => clearTimeout(handle);
-  }, [activeSceneId, rightOpen, provider, draft, scenes, characters, places, lore, messages.length, refreshContextPreview]);
+  }, [
+    activeSceneId,
+    rightOpen,
+    provider,
+    draft,
+    scenes,
+    characters,
+    places,
+    lore,
+    messages.length,
+    refreshContextPreview,
+  ]);
 
   const handleSelectStory = async (storyId: string) => {
     setActiveStoryId(storyId);
@@ -379,8 +390,9 @@ export default function App() {
   if (!backendReady) {
     return (
       <div className="h-full w-full rudy-atmosphere rudy-grain flex items-center justify-center">
-        <div className="text-center space-y-2 animate-passage">
-          <div className="font-display text-5xl italic font-normal tracking-wide">rudy</div>
+        <div className="flex flex-col items-center gap-3 animate-passage">
+          <RudyMark size={76} />
+          <div className="font-display text-3xl italic font-normal tracking-wide">rudy</div>
         </div>
       </div>
     );
@@ -429,16 +441,11 @@ export default function App() {
         <main className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
           {!activeStory ? (
             <div className="flex-1 flex items-center justify-center px-6">
-              {/* Quiet Polaroid Frame Welcome */}
-              <div className="max-w-sm w-full p-8 pb-7 rounded polaroid-card text-center space-y-6 animate-passage">
-                <div
-                  className="py-10 px-4 rounded-sm flex flex-col items-center justify-center space-y-2"
-                  style={{
-                    background: "var(--bg-canvas)",
-                    border: "1px solid var(--border-hairline)",
-                  }}
-                >
-                  <h1 className="font-display text-5xl italic font-normal tracking-wide">
+              <div className="max-w-xs w-full flex flex-col items-center text-center space-y-6 animate-passage">
+                <RudyMark size={172} />
+
+                <div className="space-y-1">
+                  <h1 className="font-display text-4xl italic font-normal tracking-wide">
                     rudy
                   </h1>
                   <p className="font-prose italic text-sm" style={{ color: "var(--ink-secondary)" }}>
@@ -446,7 +453,7 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="flex items-center justify-center gap-2.5">
+                <div className="flex items-center justify-center gap-2.5 pt-1">
                   <button
                     type="button"
                     onClick={() => setStoryModalMode("new")}

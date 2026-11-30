@@ -5,8 +5,8 @@ import re
 
 from fastapi import APIRouter, HTTPException
 
-from ..context_compiler import get_active_branch_messages
-from ..database import (
+from ..core.context_compiler import get_active_branch_messages
+from ..core.database import (
     db_session,
     delete_fts_entry,
     dump_json_list,
@@ -16,7 +16,7 @@ from ..database import (
     sync_fts_entry,
     utc_now,
 )
-from ..models import (
+from ..core.schemas import (
     CommitSceneGenerateRequest,
     ProposalDecisionRequest,
     SceneCreate,

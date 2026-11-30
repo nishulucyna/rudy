@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from ..config import get_db_path
-from ..database import db_session, get_all_settings, parse_json_list, set_setting
-from ..models import SettingsUpdate
+from ..core.config import get_db_path
+from ..core.database import db_session, get_all_settings, parse_json_list, set_setting
+from ..core.schemas import SettingsUpdate
 from ..providers import GeminiProvider, OllamaProvider
-from ..telemetry import get_system_telemetry
+from ..core.telemetry import get_system_telemetry
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 

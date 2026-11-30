@@ -1,6 +1,6 @@
 [package]
 name = "rudy"
-version = "0.1.0"
+version = "0.2.0"
 description = "Rudy — Local-First Storytelling Engine"
 authors = ["Rudy"]
 edition = "2021"
