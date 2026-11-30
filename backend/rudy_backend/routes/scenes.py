@@ -6,6 +6,7 @@ import re
 from fastapi import APIRouter, HTTPException
 
 from ..core.context_compiler import get_active_branch_messages
+from ..core.entity_extractor import extract_scene_entities
 from ..core.database import (
     clear_scene_messages,
     db_session,
@@ -20,6 +21,7 @@ from ..core.database import (
 )
 from ..core.schemas import (
     CommitSceneGenerateRequest,
+    ExtractEntitiesRequest,
     ProposalDecisionRequest,
     SceneCreate,
     SceneUpdate,
@@ -138,6 +140,19 @@ def clear_messages_in_scene(scene_id: str) -> dict:
         "deleted_messages": deleted_messages,
         "reclaimed_bytes": compacted["reclaimed_bytes"],
     }
+
+
+@router.post("/scenes/{scene_id}/extract-entities")
+async def extract_entities_from_scene(scene_id: str, payload: ExtractEntitiesRequest) -> dict:
+    try:
+        return await extract_scene_entities(
+            scene_id=scene_id,
+            requested_provider=payload.provider,
+            requested_model=payload.model,
+            full_scene=payload.full_scene,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 def _extract_json_block(raw: str) -> dict:

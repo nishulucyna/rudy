@@ -2,6 +2,7 @@ import type {
   CanonProposal,
   Character,
   ContextPreview,
+  ExtractEntitiesResult,
   LoreEntry,
   Message,
   Place,
@@ -106,6 +107,14 @@ export const api = {
       `/api/scenes/${sceneId}/messages`,
       { method: "DELETE" },
     ),
+  extractSceneEntities: (
+    sceneId: string,
+    payload: { provider?: ProviderKind; model?: string; full_scene?: boolean } = {},
+  ) =>
+    req<ExtractEntitiesResult>(`/api/scenes/${sceneId}/extract-entities`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   listProposals: (sceneId: string) => req<CanonProposal[]>(`/api/scenes/${sceneId}/proposals`),
   proposeSceneCommit: (sceneId: string, provider: ProviderKind, model?: string) =>
     req<CanonProposal[]>(`/api/scenes/${sceneId}/commit-propose`, {

@@ -59,6 +59,9 @@ export default function App() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingText, setStreamingText] = useState("");
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [isScanningEntities, setIsScanningEntities] = useState(false);
+  const [notedToast, setNotedToast] = useState<string | null>(null);
+  const notedTimerRef = useRef<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   // Modals
@@ -336,6 +339,63 @@ export default function App() {
     }
   };
 
+  const showNotedToast = useCallback((text: string) => {
+    if (notedTimerRef.current) window.clearTimeout(notedTimerRef.current);
+    setNotedToast(text);
+    notedTimerRef.current = window.setTimeout(() => {
+      setNotedToast(null);
+      notedTimerRef.current = null;
+    }, 4200);
+  }, []);
+
+  const runEntityExtraction = useCallback(
+    async (sceneId: string, fullScene: boolean) => {
+      setIsScanningEntities(true);
+      try {
+        const res = await api.extractSceneEntities(sceneId, {
+          provider,
+          full_scene: fullScene,
+        });
+        if (res.created_characters.length > 0) {
+          setCharacters((prev) => {
+            const seen = new Set(prev.map((c) => c.id));
+            const additions = res.created_characters.filter((c) => !seen.has(c.id));
+            return additions.length ? [...prev, ...additions] : prev;
+          });
+        }
+        if (res.created_places.length > 0) {
+          setPlaces((prev) => {
+            const seen = new Set(prev.map((p) => p.id));
+            const additions = res.created_places.filter((p) => !seen.has(p.id));
+            return additions.length ? [...prev, ...additions] : prev;
+          });
+        }
+        if (res.scene) {
+          setScenes((prev) => prev.map((sc) => (sc.id === res.scene.id ? res.scene : sc)));
+        }
+        if (res.created_characters.length > 0 && activeStoryId) {
+          setStories((prev) =>
+            prev.map((s) =>
+              s.id === activeStoryId
+                ? { ...s, character_count: (s.character_count ?? 0) + res.created_characters.length }
+                : s,
+            ),
+          );
+        }
+        if (res.summary_note) {
+          showNotedToast(`Noted · ${res.summary_note}`);
+        } else if (fullScene) {
+          showNotedToast("Everything in this scene is already cataloged.");
+        }
+      } catch {
+        // Silent background fail when auto-extracting
+      } finally {
+        setIsScanningEntities(false);
+      }
+    },
+    [provider, activeStoryId, showNotedToast],
+  );
+
   const handleToggleCharacterInScene = async (characterId: string) => {
     if (!activeScene) return;
     const exists = activeScene.present_character_ids.includes(characterId);
@@ -387,6 +447,9 @@ export default function App() {
             setIsStreaming(false);
             setStreamingText("");
             await refreshMessages(activeSceneId);
+            if (settingsData?.settings.auto_extract_entities !== "false") {
+              void runEntityExtraction(activeSceneId, false);
+            }
           },
           onError: async (msg) => {
             setIsStreaming(false);
@@ -437,6 +500,9 @@ export default function App() {
             setIsStreaming(false);
             setStreamingText("");
             await refreshMessages(activeSceneId);
+            if (settingsData?.settings.auto_extract_entities !== "false") {
+              void runEntityExtraction(activeSceneId, false);
+            }
           },
           onError: async (msg) => {
             setIsStreaming(false);
@@ -527,10 +593,27 @@ export default function App() {
             onSetScenePlace={(placeId) => handleUpdateScene({ place_id: placeId })}
             onEditLore={(item) => setLoreModal({ open: true, item })}
             onDeleteLore={handleDeleteLore}
+            onScanScene={() => activeSceneId && void runEntityExtraction(activeSceneId, true)}
+            isScanning={isScanningEntities}
           />
         )}
 
         <main className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
+          {notedToast && (
+            <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 animate-passage">
+              <div
+                className="px-3.5 py-1.5 rounded font-mono-meta text-[10px] tracking-[0.08em] polaroid-card"
+                style={{
+                  background: "var(--bg-surface-solid)",
+                  borderColor: "var(--border-strong)",
+                  color: "var(--ink-secondary)",
+                  boxShadow: "var(--shadow-soft)",
+                }}
+              >
+                {notedToast}
+              </div>
+            </div>
+          )}
           {!activeStory ? (
             <div className="flex-1 flex items-center justify-center px-6">
               <div className="max-w-xs w-full flex flex-col items-center text-center space-y-6 animate-passage">

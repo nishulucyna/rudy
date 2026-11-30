@@ -156,6 +156,7 @@ export function SettingsModal({
   const [maxOutput, setMaxOutput] = useState(
     Math.min(2000, Math.max(200, parseInt(s.max_output_tokens, 10) || 700)),
   );
+  const [autoExtract, setAutoExtract] = useState(s.auto_extract_entities !== "false");
 
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -220,6 +221,7 @@ export function SettingsModal({
         top_p: topP.toFixed(2),
         repeat_penalty: repeatPenalty.toFixed(2),
         max_output_tokens: String(maxOutput),
+        auto_extract_entities: autoExtract ? "true" : "false",
       };
       if (apiKey.trim()) {
         payload.gemini_api_key = apiKey.trim();
@@ -434,6 +436,37 @@ export function SettingsModal({
                 displayValue={`${maxOutput} tok`}
                 onChange={(v) => setMaxOutput(Math.round(v))}
               />
+            </div>
+
+            {/* Auto-Catalog Toggle */}
+            <div className="p-3.5 rounded polaroid-card flex items-center justify-between gap-4">
+              <div>
+                <div className="font-display text-base italic leading-tight">
+                  Auto-Catalog Cast & Places
+                </div>
+                <p className="text-[11px] mt-0.5 leading-snug" style={{ color: "var(--ink-muted)" }}>
+                  Quietly create character & place cards and stage the active scene whenever new ones appear in your prose.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={autoExtract}
+                onClick={() => setAutoExtract((v) => !v)}
+                className="relative w-10 h-5 rounded-sm transition-colors cursor-pointer shrink-0"
+                style={{
+                  background: autoExtract ? "var(--ink-primary)" : "var(--bg-elevated)",
+                  border: "1px solid var(--border-strong)",
+                }}
+              >
+                <span
+                  className="block w-3.5 h-3.5 rounded-[1px] transition-transform"
+                  style={{
+                    background: autoExtract ? "var(--bg-canvas)" : "var(--ink-muted)",
+                    transform: autoExtract ? "translateX(21px)" : "translateX(2px)",
+                  }}
+                />
+              </button>
             </div>
           </section>
 

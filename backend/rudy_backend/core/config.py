@@ -35,6 +35,7 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "gemini_model": "gemini-4-hydrogen",
     "gemini_context_tokens": "24000",
     "default_provider": "ollama",
+    "auto_extract_entities": "true",
     "temperature": "0.82",
     "top_p": "0.92",
     "repeat_penalty": "1.12",

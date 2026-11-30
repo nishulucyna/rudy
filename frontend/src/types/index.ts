@@ -141,6 +141,7 @@ export interface SettingsPayload {
     gemini_model: string;
     gemini_context_tokens: string;
     default_provider: ProviderKind;
+    auto_extract_entities?: string;
     temperature: string;
     top_p: string;
     repeat_penalty: string;
@@ -193,4 +194,12 @@ export interface StorageCleanupResult {
   wiped?: boolean;
   reset_settings?: boolean;
   storage: StorageStats;
+}
+
+export interface ExtractEntitiesResult {
+  created_characters: Character[];
+  created_places: Place[];
+  added_to_scene_character_ids: string[];
+  scene: Scene;
+  summary_note: string;
 }

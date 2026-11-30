@@ -153,6 +153,12 @@ class CommitSceneGenerateRequest(BaseModel):
     model: str | None = None
 
 
+class ExtractEntitiesRequest(BaseModel):
+    provider: Literal["ollama", "gemini"] | None = None
+    model: str | None = None
+    full_scene: bool = False
+
+
 class ProposalDecisionRequest(BaseModel):
     status: Literal["approved", "rejected"]
     edited_content: str | None = None

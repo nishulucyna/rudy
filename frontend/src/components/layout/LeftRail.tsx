@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookOpen, Check, Compass, Feather, MapPin, Pin, Plus, Trash2, User } from "lucide-react";
+import { BookOpen, Check, Compass, Feather, MapPin, Pin, Plus, ScanSearch, Trash2, User } from "lucide-react";
 import type { Character, LoreEntry, Place, Scene, Story } from "../../types";
 
 type RailTab = "scenes" | "cast" | "places" | "lore";
@@ -26,6 +26,8 @@ interface LeftRailProps {
   onSetScenePlace: (placeId: string) => void;
   onEditLore: (entry: LoreEntry | null) => void;
   onDeleteLore: (loreId: string) => void;
+  onScanScene: () => void;
+  isScanning: boolean;
 }
 
 export function LeftRail({
@@ -50,6 +52,8 @@ export function LeftRail({
   onSetScenePlace,
   onEditLore,
   onDeleteLore,
+  onScanScene,
+  isScanning,
 }: LeftRailProps) {
   const [tab, setTab] = useState<RailTab>("scenes");
   const [storiesOpen, setStoriesOpen] = useState(false);
@@ -291,14 +295,29 @@ export function LeftRail({
               >
                 Characters ({characters.length})
               </span>
-              <button
-                type="button"
-                onClick={() => onEditCharacter(null)}
-                className="flex items-center gap-1 text-[11px] cursor-pointer"
-                style={{ color: "var(--ink-secondary)" }}
-              >
-                <Plus size={12} /> Add
-              </button>
+              <div className="flex items-center gap-2.5">
+                {activeScene && (
+                  <button
+                    type="button"
+                    disabled={isScanning}
+                    onClick={onScanScene}
+                    title="Scan current scene for characters & places"
+                    className="flex items-center gap-1 text-[11px] cursor-pointer disabled:opacity-40"
+                    style={{ color: "var(--ink-muted)" }}
+                  >
+                    <ScanSearch size={11} className={isScanning ? "animate-pulse" : ""} />
+                    <span>{isScanning ? "Scanning…" : "Scan"}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onEditCharacter(null)}
+                  className="flex items-center gap-1 text-[11px] cursor-pointer"
+                  style={{ color: "var(--ink-secondary)" }}
+                >
+                  <Plus size={12} /> Add
+                </button>
+              </div>
             </div>
             {characters.length === 0 ? (
               <p className="text-xs px-1 py-5 leading-relaxed" style={{ color: "var(--ink-muted)" }}>
@@ -390,14 +409,29 @@ export function LeftRail({
               >
                 Places ({places.length})
               </span>
-              <button
-                type="button"
-                onClick={() => onEditPlace(null)}
-                className="flex items-center gap-1 text-[11px] cursor-pointer"
-                style={{ color: "var(--ink-secondary)" }}
-              >
-                <Plus size={12} /> Add
-              </button>
+              <div className="flex items-center gap-2.5">
+                {activeScene && (
+                  <button
+                    type="button"
+                    disabled={isScanning}
+                    onClick={onScanScene}
+                    title="Scan current scene for characters & places"
+                    className="flex items-center gap-1 text-[11px] cursor-pointer disabled:opacity-40"
+                    style={{ color: "var(--ink-muted)" }}
+                  >
+                    <ScanSearch size={11} className={isScanning ? "animate-pulse" : ""} />
+                    <span>{isScanning ? "Scanning…" : "Scan"}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onEditPlace(null)}
+                  className="flex items-center gap-1 text-[11px] cursor-pointer"
+                  style={{ color: "var(--ink-secondary)" }}
+                >
+                  <Plus size={12} /> Add
+                </button>
+              </div>
             </div>
             {places.length === 0 ? (
               <p className="text-xs px-1 py-5 leading-relaxed" style={{ color: "var(--ink-muted)" }}>
