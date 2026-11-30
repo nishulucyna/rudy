@@ -9,7 +9,7 @@ from fastapi.responses import StreamingResponse
 from ..core.context_compiler import compile_scene_context, get_active_branch_messages
 from ..core.database import (
     db_session,
-    delete_fts_entry,
+    delete_message_subtree,
     estimate_tokens,
     get_all_settings,
     new_id,
@@ -357,8 +357,7 @@ def delete_message(message_id: str) -> dict:
             raise HTTPException(status_code=404, detail="Message not found")
         scene_id = row["scene_id"]
         parent_id = row["parent_id"]
-        delete_fts_entry(conn, "message", message_id)
-        conn.execute("DELETE FROM messages WHERE id = ?", (message_id,))
+        deleted_count = delete_message_subtree(conn, message_id)
         # If another sibling exists, promote the latest sibling to active
         if parent_id is None:
             sib = conn.execute(
@@ -372,7 +371,7 @@ def delete_message(message_id: str) -> dict:
             ).fetchone()
         if sib:
             conn.execute("UPDATE messages SET is_active_branch = 1 WHERE id = ?", (sib["id"],))
-        return {"deleted": True, "id": message_id}
+        return {"deleted": True, "id": message_id, "deleted_count": deleted_count}
 
 
 @router.post("/scenes/{scene_id}/activate-branch")

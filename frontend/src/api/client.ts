@@ -8,6 +8,8 @@ import type {
   ProviderKind,
   Scene,
   SettingsPayload,
+  StorageCleanupResult,
+  StorageStats,
   Story,
   SystemTelemetry,
 } from "../types";
@@ -51,7 +53,9 @@ export const api = {
   updateStory: (storyId: string, data: Partial<Story>) =>
     req<Story>(`/api/stories/${storyId}`, { method: "PATCH", body: JSON.stringify(data) }),
   deleteStory: (storyId: string) =>
-    req<{ deleted: boolean }>(`/api/stories/${storyId}`, { method: "DELETE" }),
+    req<{ deleted: boolean; reclaimed_bytes?: number }>(`/api/stories/${storyId}`, {
+      method: "DELETE",
+    }),
 
   // Characters
   listCharacters: (storyId: string) => req<Character[]>(`/api/stories/${storyId}/characters`),
@@ -93,7 +97,15 @@ export const api = {
   updateScene: (sceneId: string, data: Partial<Scene>) =>
     req<Scene>(`/api/scenes/${sceneId}`, { method: "PATCH", body: JSON.stringify(data) }),
   deleteScene: (sceneId: string) =>
-    req<{ deleted: boolean }>(`/api/scenes/${sceneId}`, { method: "DELETE" }),
+    req<{ deleted: boolean; deleted_messages?: number; reclaimed_bytes?: number }>(
+      `/api/scenes/${sceneId}`,
+      { method: "DELETE" },
+    ),
+  clearSceneMessages: (sceneId: string) =>
+    req<{ cleared: boolean; deleted_messages: number; reclaimed_bytes: number }>(
+      `/api/scenes/${sceneId}/messages`,
+      { method: "DELETE" },
+    ),
   listProposals: (sceneId: string) => req<CanonProposal[]>(`/api/scenes/${sceneId}/proposals`),
   proposeSceneCommit: (sceneId: string, provider: ProviderKind, model?: string) =>
     req<CanonProposal[]>(`/api/scenes/${sceneId}/commit-propose`, {
@@ -124,14 +136,16 @@ export const api = {
       body: JSON.stringify({ content }),
     }),
   deleteMessage: (messageId: string) =>
-    req<{ deleted: boolean }>(`/api/messages/${messageId}`, { method: "DELETE" }),
+    req<{ deleted: boolean; deleted_count?: number }>(`/api/messages/${messageId}`, {
+      method: "DELETE",
+    }),
   activateBranch: (sceneId: string, messageId: string) =>
     req<Message[]>(`/api/scenes/${sceneId}/activate-branch`, {
       method: "POST",
       body: JSON.stringify({ message_id: messageId }),
     }),
 
-  // Settings & Telemetry
+  // Settings, Telemetry & Storage Cleanup
   getSettings: () => req<SettingsPayload>("/api/settings"),
   updateSettings: (values: Record<string, unknown>) =>
     req<SettingsPayload>("/api/settings", {
@@ -139,6 +153,16 @@ export const api = {
       body: JSON.stringify({ values }),
     }),
   getTelemetry: () => req<SystemTelemetry>("/api/settings/telemetry"),
+  getStorage: () => req<StorageStats>("/api/settings/storage"),
+  compactStorage: () =>
+    req<StorageCleanupResult>("/api/settings/storage/compact", { method: "POST" }),
+  pruneBranches: () =>
+    req<StorageCleanupResult>("/api/settings/storage/prune-branches", { method: "POST" }),
+  wipeAllArchive: (reset_settings = false) =>
+    req<StorageCleanupResult>("/api/settings/storage/wipe-all", {
+      method: "POST",
+      body: JSON.stringify({ reset_settings }),
+    }),
   exportStory: (storyId: string) => req<Record<string, unknown>>(`/api/settings/export/${storyId}`),
 };
 

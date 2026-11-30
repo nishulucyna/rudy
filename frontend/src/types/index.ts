@@ -167,3 +167,30 @@ export interface SystemTelemetry {
   vram_free_mb: number | null;
   gpu_util_percent: number | null;
 }
+
+export interface StorageStats {
+  db_path: string;
+  db_bytes: number;
+  wal_bytes: number;
+  total_bytes: number;
+  stories: number;
+  scenes: number;
+  messages: number;
+  inactive_messages: number;
+  characters: number;
+  places: number;
+  lore_entries: number;
+  canon_proposals: number;
+  fts_entries: number;
+}
+
+export interface StorageCleanupResult {
+  before_bytes: number;
+  after_bytes: number;
+  reclaimed_bytes: number;
+  orphans_removed: number;
+  pruned_messages?: number;
+  wiped?: boolean;
+  reset_settings?: boolean;
+  storage: StorageStats;
+}

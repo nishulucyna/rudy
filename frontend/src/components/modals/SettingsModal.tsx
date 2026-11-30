@@ -1,13 +1,15 @@
-import { useState } from "react";
-import { Check, Download, RefreshCw, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Check, Download, Eraser, HardDrive, RefreshCw, Trash2, X } from "lucide-react";
 import { api } from "../../api/client";
-import type { SettingsPayload, Story, SystemTelemetry } from "../../types";
+import type { SettingsPayload, StorageStats, Story, SystemTelemetry } from "../../types";
 
 interface SettingsModalProps {
   data: SettingsPayload;
   telemetry: SystemTelemetry | null;
   activeStory: Story | null;
   onUpdated: (next: SettingsPayload) => void;
+  onArchiveWiped: (resetSettings: boolean) => Promise<void>;
+  onBranchesPruned: () => Promise<void>;
   onClose: () => void;
 }
 
@@ -42,6 +44,12 @@ const SAMPLING_PRESETS = [
     maxOutput: 1000,
   },
 ] as const;
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
 
 interface PolaroidSliderProps {
   label: string;
@@ -124,6 +132,8 @@ export function SettingsModal({
   telemetry,
   activeStory,
   onUpdated,
+  onArchiveWiped,
+  onBranchesPruned,
   onClose,
 }: SettingsModalProps) {
   const s = data.settings;
@@ -151,11 +161,32 @@ export function SettingsModal({
   const [refreshing, setRefreshing] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
 
+  // Storage & Cleanup state
+  const [storage, setStorage] = useState<StorageStats | null>(null);
+  const [storageBusy, setStorageBusy] = useState<"compact" | "prune" | "wipe" | null>(null);
+  const [storageNote, setStorageNote] = useState<string | null>(null);
+  const [confirmWipeOpen, setConfirmWipeOpen] = useState(false);
+  const [alsoResetSettings, setAlsoResetSettings] = useState(false);
+
+  const loadStorage = useCallback(async () => {
+    try {
+      const stats = await api.getStorage();
+      setStorage(stats);
+    } catch {
+      // ignore transient error
+    }
+  }, []);
+
+  useEffect(() => {
+    loadStorage();
+  }, [loadStorage]);
+
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
       const fresh = await api.getSettings();
       onUpdated(fresh);
+      await loadStorage();
     } finally {
       setRefreshing(false);
     }
@@ -220,7 +251,60 @@ export function SettingsModal({
     URL.revokeObjectURL(url);
   };
 
+  const handleCompact = async () => {
+    setStorageBusy("compact");
+    setStorageNote(null);
+    try {
+      const res = await api.compactStorage();
+      setStorage(res.storage);
+      setStorageNote(
+        res.reclaimed_bytes > 0
+          ? `Compacted archive — reclaimed ${formatBytes(res.reclaimed_bytes)} on disk.`
+          : `Archive is already compact (${formatBytes(res.after_bytes)} on disk).`,
+      );
+    } finally {
+      setStorageBusy(null);
+    }
+  };
+
+  const handlePruneBranches = async () => {
+    setStorageBusy("prune");
+    setStorageNote(null);
+    try {
+      const res = await api.pruneBranches();
+      setStorage(res.storage);
+      await onBranchesPruned();
+      setStorageNote(
+        `Removed ${res.pruned_messages ?? 0} alternate take${(res.pruned_messages ?? 0) === 1 ? "" : "s"} & compacted (${formatBytes(res.after_bytes)} on disk).`,
+      );
+    } finally {
+      setStorageBusy(null);
+    }
+  };
+
+  const handleWipeAll = async () => {
+    setStorageBusy("wipe");
+    setStorageNote(null);
+    try {
+      const res = await api.wipeAllArchive(alsoResetSettings);
+      setStorage(res.storage);
+      setConfirmWipeOpen(false);
+      await onArchiveWiped(alsoResetSettings);
+      setStorageNote(
+        `Archive wiped & compacted (${formatBytes(res.after_bytes)} on disk).`,
+      );
+      if (alsoResetSettings) {
+        setAlsoResetSettings(false);
+      }
+    } finally {
+      setStorageBusy(null);
+    }
+  };
+
   const hasCurrentApiModelInList = data.gemini.models.some((m) => m.id === apiModel);
+  const totalEntities = storage
+    ? storage.characters + storage.places + storage.lore_entries
+    : 0;
 
   return (
     <div
@@ -244,7 +328,7 @@ export function SettingsModal({
           <div>
             <h2 className="font-display text-2xl italic font-normal">Settings</h2>
             <p className="text-xs mt-0.5" style={{ color: "var(--ink-muted)" }}>
-              Local & API models, prose feel, and archive backups.
+              Prose feel, Local & API models, and archive storage cleanup.
             </p>
           </div>
           <button
@@ -524,11 +608,187 @@ export function SettingsModal({
             </div>
           </section>
 
-          {/* HARDWARE & ARCHIVE */}
+          {/* STORAGE, ARCHIVE & CLEANUP */}
           <section
-            className="pt-5 space-y-3"
+            className="pt-5 space-y-3.5"
             style={{ borderTop: "1px solid var(--border-hairline)" }}
           >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="font-mono-meta text-[11px] uppercase tracking-[0.16em]">
+                  Archive & Storage
+                </div>
+                <p className="text-[11px] mt-0.5" style={{ color: "var(--ink-muted)" }}>
+                  Deleting items purges rows, search indexes, and compacts SQLite to free disk space.
+                </p>
+              </div>
+              {activeStory && (
+                <button
+                  type="button"
+                  onClick={handleExportStory}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs cursor-pointer"
+                  style={{ border: "1px solid var(--border-strong)", color: "var(--ink-primary)" }}
+                >
+                  <Download size={12} /> Export JSON
+                </button>
+              )}
+            </div>
+
+            {/* Disk & Database Summary Card */}
+            <div className="p-3.5 rounded polaroid-card space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-mono-meta text-[10px] uppercase tracking-wider" style={{ color: "var(--ink-muted)" }}>
+                    Database File
+                  </div>
+                  <div className="font-mono-meta text-[11px] truncate max-w-md mt-0.5" style={{ color: "var(--ink-secondary)" }}>
+                    {data.db_path}
+                  </div>
+                </div>
+                {storage && (
+                  <span
+                    className="font-mono-meta text-[11px] px-2.5 py-1 rounded shrink-0"
+                    style={{
+                      background: "var(--bg-hover)",
+                      color: "var(--ink-primary)",
+                      border: "1px solid var(--border-hairline)",
+                    }}
+                  >
+                    {formatBytes(storage.total_bytes)} on disk
+                  </span>
+                )}
+              </div>
+
+              {storage && (
+                <div
+                  className="flex flex-wrap gap-x-4 gap-y-1 pt-2 font-mono-meta text-[10px]"
+                  style={{
+                    color: "var(--ink-muted)",
+                    borderTop: "1px solid var(--border-hairline)",
+                  }}
+                >
+                  <span>{storage.stories} stories</span>
+                  <span>{storage.scenes} scenes</span>
+                  <span>{storage.messages} passages</span>
+                  <span>{storage.inactive_messages} alternate takes</span>
+                  <span>{totalEntities} cast / places / notes</span>
+                </div>
+              )}
+
+              {/* Cleanup Actions */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={storageBusy !== null}
+                  onClick={handleCompact}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs cursor-pointer disabled:opacity-40"
+                  style={{
+                    background: "var(--bg-elevated)",
+                    border: "1px solid var(--border-hairline)",
+                    color: "var(--ink-primary)",
+                  }}
+                  title="Run SQLite VACUUM and optimize search index to shrink rudy.db on disk"
+                >
+                  <HardDrive size={12} />
+                  <span>{storageBusy === "compact" ? "Compacting…" : "Compact Database"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={storageBusy !== null || !storage || storage.inactive_messages === 0}
+                  onClick={handlePruneBranches}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs cursor-pointer disabled:opacity-35"
+                  style={{
+                    background: "var(--bg-elevated)",
+                    border: "1px solid var(--border-hairline)",
+                    color: "var(--ink-secondary)",
+                  }}
+                  title="Permanently delete discarded regenerations and inactive branches from the database"
+                >
+                  <Eraser size={12} />
+                  <span>
+                    {storageBusy === "prune"
+                      ? "Pruning…"
+                      : `Prune Alternate Takes (${storage?.inactive_messages ?? 0})`}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={storageBusy !== null}
+                  onClick={() => setConfirmWipeOpen((v) => !v)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs cursor-pointer disabled:opacity-40 ml-auto"
+                  style={{
+                    background: "var(--bg-elevated)",
+                    border: "1px solid var(--border-hairline)",
+                    color: "var(--danger)",
+                  }}
+                  title="Permanently delete every story, scene, passage, character, place, and note"
+                >
+                  <Trash2 size={12} />
+                  <span>Delete Everything</span>
+                </button>
+              </div>
+
+              {confirmWipeOpen && (
+                <div
+                  className="mt-2 p-3 rounded space-y-2.5"
+                  style={{
+                    background: "var(--bg-elevated)",
+                    border: "1px solid var(--danger)",
+                  }}
+                >
+                  <p className="text-xs leading-relaxed" style={{ color: "var(--ink-primary)" }}>
+                    Permanently erase <strong>all stories, scenes, passages, cast, places, world notes, and search indexes</strong> from{" "}
+                    <span className="font-mono-meta text-[11px]">rudy.db</span> and compact the file? This cannot be undone.
+                  </p>
+                  <label
+                    className="flex items-center gap-2 text-[11px] cursor-pointer"
+                    style={{ color: "var(--ink-secondary)" }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={alsoResetSettings}
+                      onChange={(e) => setAlsoResetSettings(e.target.checked)}
+                    />
+                    Also reset model settings & clear saved API key
+                  </label>
+                  <div className="flex items-center justify-end gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      disabled={storageBusy === "wipe"}
+                      onClick={() => {
+                        setConfirmWipeOpen(false);
+                        setAlsoResetSettings(false);
+                      }}
+                      className="px-3 py-1.5 rounded text-xs cursor-pointer"
+                      style={{ color: "var(--ink-secondary)" }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={storageBusy === "wipe"}
+                      onClick={handleWipeAll}
+                      className="px-3.5 py-1.5 rounded text-xs font-medium cursor-pointer disabled:opacity-40"
+                      style={{
+                        background: "var(--danger)",
+                        color: "var(--bg-canvas)",
+                      }}
+                    >
+                      {storageBusy === "wipe" ? "Wiping…" : "Confirm Permanent Wipe"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {storageNote && (
+                <div className="font-mono-meta text-[11px] pt-1" style={{ color: "var(--ink-secondary)" }}>
+                  {storageNote}
+                </div>
+              )}
+            </div>
+
             {telemetry && (
               <div className="flex flex-wrap gap-x-6 gap-y-1 font-mono-meta text-[10px]" style={{ color: "var(--ink-muted)" }}>
                 {telemetry.gpu_name && telemetry.vram_total_mb && (
@@ -543,27 +803,6 @@ export function SettingsModal({
                 </span>
               </div>
             )}
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="font-mono-meta text-[10px] uppercase tracking-wider" style={{ color: "var(--ink-muted)" }}>
-                  Archive File
-                </div>
-                <div className="font-mono-meta text-[11px] truncate max-w-sm mt-0.5" style={{ color: "var(--ink-secondary)" }}>
-                  {data.db_path}
-                </div>
-              </div>
-              {activeStory && (
-                <button
-                  type="button"
-                  onClick={handleExportStory}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs cursor-pointer"
-                  style={{ border: "1px solid var(--border-strong)", color: "var(--ink-primary)" }}
-                >
-                  <Download size={12} /> Export JSON
-                </button>
-              )}
-            </div>
           </section>
 
           <div className="flex items-center justify-end gap-3 pt-2">

@@ -5,6 +5,7 @@ import sqlite3
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Iterator
 
 from .config import DEFAULT_SETTINGS, get_db_path
@@ -228,6 +229,166 @@ def delete_fts_entry(conn: sqlite3.Connection, source_type: str, source_id: str)
         "DELETE FROM archive_fts WHERE source_type = ? AND source_id = ?",
         (source_type, source_id),
     )
+
+
+def delete_message_subtree(conn: sqlite3.Connection, message_id: str) -> int:
+    """Delete a message, all cascaded descendants, and every matching FTS5 row."""
+    rows = conn.execute(
+        """
+        WITH RECURSIVE subtree(id) AS (
+            SELECT id FROM messages WHERE id = ?
+            UNION ALL
+            SELECT m.id FROM messages m JOIN subtree s ON m.parent_id = s.id
+        )
+        SELECT id FROM subtree
+        """,
+        (message_id,),
+    ).fetchall()
+    ids = [r["id"] for r in rows]
+    for mid in ids:
+        delete_fts_entry(conn, "message", mid)
+    conn.execute("DELETE FROM messages WHERE id = ?", (message_id,))
+    return len(ids)
+
+
+def delete_scene_cascade(conn: sqlite3.Connection, scene_id: str) -> int:
+    """Delete a scene, all its messages & proposals, and every matching FTS5 row."""
+    msg_rows = conn.execute(
+        "SELECT id FROM messages WHERE scene_id = ?", (scene_id,)
+    ).fetchall()
+    for r in msg_rows:
+        delete_fts_entry(conn, "message", r["id"])
+    delete_fts_entry(conn, "scene_summary", scene_id)
+    conn.execute("DELETE FROM scenes WHERE id = ?", (scene_id,))
+    return len(msg_rows)
+
+
+def clear_scene_messages(conn: sqlite3.Connection, scene_id: str) -> int:
+    """Delete all messages, alternate takes, and pending proposals in a scene (including FTS5)."""
+    msg_rows = conn.execute(
+        "SELECT id FROM messages WHERE scene_id = ?", (scene_id,)
+    ).fetchall()
+    for r in msg_rows:
+        delete_fts_entry(conn, "message", r["id"])
+    conn.execute("DELETE FROM messages WHERE scene_id = ?", (scene_id,))
+    conn.execute("DELETE FROM canon_proposals WHERE scene_id = ?", (scene_id,))
+    conn.execute("UPDATE scenes SET updated_at = ? WHERE id = ?", (utc_now(), scene_id))
+    return len(msg_rows)
+
+
+def remove_character_from_scenes(conn: sqlite3.Connection, story_id: str, character_id: str) -> None:
+    """Strip a deleted character ID out of any scene's present_character_ids JSON list."""
+    rows = conn.execute(
+        "SELECT id, present_character_ids FROM scenes WHERE story_id = ?", (story_id,)
+    ).fetchall()
+    for row in rows:
+        ids = parse_json_list(row["present_character_ids"])
+        if character_id in ids:
+            cleaned = [cid for cid in ids if cid != character_id]
+            conn.execute(
+                "UPDATE scenes SET present_character_ids = ? WHERE id = ?",
+                (dump_json_list(cleaned), row["id"]),
+            )
+
+
+def purge_orphaned_fts(conn: sqlite3.Connection) -> int:
+    """Remove any dead FTS5 rows whose source entity or story no longer exists."""
+    before = conn.execute("SELECT COUNT(*) FROM archive_fts").fetchone()[0]
+    conn.execute(
+        "DELETE FROM archive_fts WHERE story_id NOT IN (SELECT id FROM stories)"
+    )
+    conn.execute(
+        "DELETE FROM archive_fts WHERE source_type = 'message' AND source_id NOT IN (SELECT id FROM messages)"
+    )
+    conn.execute(
+        "DELETE FROM archive_fts WHERE source_type = 'scene_summary' AND source_id NOT IN (SELECT id FROM scenes)"
+    )
+    conn.execute(
+        "DELETE FROM archive_fts WHERE source_type = 'character' AND source_id NOT IN (SELECT id FROM characters)"
+    )
+    conn.execute(
+        "DELETE FROM archive_fts WHERE source_type = 'place' AND source_id NOT IN (SELECT id FROM places)"
+    )
+    conn.execute(
+        "DELETE FROM archive_fts WHERE source_type = 'lore' AND source_id NOT IN (SELECT id FROM lore_entries)"
+    )
+    after = conn.execute("SELECT COUNT(*) FROM archive_fts").fetchone()[0]
+    return max(0, before - after)
+
+
+def _db_disk_bytes() -> tuple[int, int]:
+    db_path = get_db_path()
+    wal_path = Path(f"{db_path}-wal")
+    shm_path = Path(f"{db_path}-shm")
+    db_bytes = db_path.stat().st_size if db_path.exists() else 0
+    wal_bytes = (wal_path.stat().st_size if wal_path.exists() else 0) + (
+        shm_path.stat().st_size if shm_path.exists() else 0
+    )
+    return db_bytes, wal_bytes
+
+
+def get_storage_stats() -> dict[str, Any]:
+    db_bytes, wal_bytes = _db_disk_bytes()
+    with db_session() as conn:
+        stories = conn.execute("SELECT COUNT(*) FROM stories").fetchone()[0]
+        scenes = conn.execute("SELECT COUNT(*) FROM scenes").fetchone()[0]
+        messages = conn.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
+        inactive_messages = conn.execute(
+            "SELECT COUNT(*) FROM messages WHERE is_active_branch = 0"
+        ).fetchone()[0]
+        characters = conn.execute("SELECT COUNT(*) FROM characters").fetchone()[0]
+        places = conn.execute("SELECT COUNT(*) FROM places").fetchone()[0]
+        lore_entries = conn.execute("SELECT COUNT(*) FROM lore_entries").fetchone()[0]
+        canon_proposals = conn.execute("SELECT COUNT(*) FROM canon_proposals").fetchone()[0]
+        fts_entries = conn.execute("SELECT COUNT(*) FROM archive_fts").fetchone()[0]
+    return {
+        "db_path": str(get_db_path()),
+        "db_bytes": db_bytes,
+        "wal_bytes": wal_bytes,
+        "total_bytes": db_bytes + wal_bytes,
+        "stories": stories,
+        "scenes": scenes,
+        "messages": messages,
+        "inactive_messages": inactive_messages,
+        "characters": characters,
+        "places": places,
+        "lore_entries": lore_entries,
+        "canon_proposals": canon_proposals,
+        "fts_entries": fts_entries,
+    }
+
+
+def vacuum_database() -> dict[str, Any]:
+    """Clean dead FTS5 rows, optimize FTS5, VACUUM free pages, and truncate WAL to reclaim disk space."""
+    before_db, before_wal = _db_disk_bytes()
+    before_total = before_db + before_wal
+    orphans_removed = 0
+
+    with db_session() as conn:
+        orphans_removed = purge_orphaned_fts(conn)
+        try:
+            conn.execute("INSERT INTO archive_fts(archive_fts) VALUES('optimize')")
+        except sqlite3.OperationalError:
+            pass
+
+    # VACUUM must run outside an active transaction (isolation_level=None)
+    raw = sqlite3.connect(get_db_path(), isolation_level=None, check_same_thread=False)
+    try:
+        raw.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+        raw.execute("VACUUM;")
+        raw.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+    finally:
+        raw.close()
+
+    after_stats = get_storage_stats()
+    after_total = after_stats["total_bytes"]
+    return {
+        "before_bytes": before_total,
+        "after_bytes": after_total,
+        "reclaimed_bytes": max(0, before_total - after_total),
+        "orphans_removed": orphans_removed,
+        "storage": after_stats,
+    }
 
 
 def parse_json_list(raw: str | None) -> list[str]:

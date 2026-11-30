@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from ..core.database import db_session, new_id, parse_json_list, utc_now
+from ..core.database import db_session, new_id, parse_json_list, utc_now, vacuum_database
 from ..core.schemas import StoryCreate, StoryUpdate
 
 router = APIRouter(prefix="/api/stories", tags=["stories"])
@@ -124,4 +124,5 @@ def delete_story(story_id: str) -> dict:
             raise HTTPException(status_code=404, detail="Story not found")
         conn.execute("DELETE FROM archive_fts WHERE story_id = ?", (story_id,))
         conn.execute("DELETE FROM stories WHERE id = ?", (story_id,))
-        return {"deleted": True, "id": story_id}
+    compacted = vacuum_database()
+    return {"deleted": True, "id": story_id, "reclaimed_bytes": compacted["reclaimed_bytes"]}

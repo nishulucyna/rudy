@@ -8,6 +8,7 @@ from ..core.database import (
     dump_json_list,
     new_id,
     parse_json_list,
+    remove_character_from_scenes,
     sync_fts_entry,
     utc_now,
 )
@@ -125,9 +126,10 @@ def update_character(character_id: str, payload: CharacterUpdate) -> dict:
 @router.delete("/characters/{character_id}")
 def delete_character(character_id: str) -> dict:
     with db_session() as conn:
-        existing = conn.execute("SELECT id FROM characters WHERE id = ?", (character_id,)).fetchone()
+        existing = conn.execute("SELECT id, story_id FROM characters WHERE id = ?", (character_id,)).fetchone()
         if existing is None:
             raise HTTPException(status_code=404, detail="Character not found")
+        remove_character_from_scenes(conn, existing["story_id"], character_id)
         delete_fts_entry(conn, "character", character_id)
         conn.execute("DELETE FROM characters WHERE id = ?", (character_id,))
         return {"deleted": True, "id": character_id}

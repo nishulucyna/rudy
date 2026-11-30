@@ -238,6 +238,7 @@ export default function App() {
         setPlaces([]);
         setLore([]);
         setMessages([]);
+        setContextPreview(null);
       }
     }
   };
@@ -246,6 +247,93 @@ export default function App() {
     if (!activeScene) return;
     const updated = await api.updateScene(activeScene.id, patch);
     setScenes((prev) => prev.map((sc) => (sc.id === updated.id ? updated : sc)));
+  };
+
+  const handleDeleteScene = async (sceneId: string) => {
+    await api.deleteScene(sceneId);
+    const remaining = scenes.filter((sc) => sc.id !== sceneId);
+    setScenes(remaining);
+    if (activeStoryId) {
+      setStories((prev) =>
+        prev.map((s) =>
+          s.id === activeStoryId ? { ...s, scene_count: remaining.length } : s,
+        ),
+      );
+    }
+    if (activeSceneId === sceneId) {
+      const next = remaining[remaining.length - 1] || null;
+      setActiveSceneId(next?.id || null);
+      if (!next) {
+        setMessages([]);
+        setContextPreview(null);
+      }
+    }
+  };
+
+  const handleClearSceneMessages = async (sceneId: string) => {
+    await api.clearSceneMessages(sceneId);
+    if (activeSceneId === sceneId) {
+      setMessages([]);
+      setContextPreview(null);
+    }
+  };
+
+  const handleDeleteCharacter = async (characterId: string) => {
+    await api.deleteCharacter(characterId);
+    setCharacters((prev) => prev.filter((c) => c.id !== characterId));
+    setScenes((prev) =>
+      prev.map((sc) => ({
+        ...sc,
+        present_character_ids: sc.present_character_ids.filter((id) => id !== characterId),
+      })),
+    );
+    if (activeStoryId) {
+      setStories((prev) =>
+        prev.map((s) =>
+          s.id === activeStoryId
+            ? { ...s, character_count: Math.max(0, (s.character_count ?? 1) - 1) }
+            : s,
+        ),
+      );
+    }
+  };
+
+  const handleDeletePlace = async (placeId: string) => {
+    await api.deletePlace(placeId);
+    setPlaces((prev) => prev.filter((p) => p.id !== placeId));
+    setScenes((prev) =>
+      prev.map((sc) => (sc.place_id === placeId ? { ...sc, place_id: null } : sc)),
+    );
+  };
+
+  const handleDeleteLore = async (loreId: string) => {
+    await api.deleteLore(loreId);
+    setLore((prev) => prev.filter((l) => l.id !== loreId));
+  };
+
+  const handleArchiveWiped = async (resetSettings: boolean) => {
+    setStories([]);
+    setActiveStoryId(null);
+    setScenes([]);
+    setActiveSceneId(null);
+    setCharacters([]);
+    setPlaces([]);
+    setLore([]);
+    setMessages([]);
+    setContextPreview(null);
+    setDraft("");
+    setErrorBanner(null);
+    if (resetSettings) {
+      const freshCfg = await api.getSettings();
+      setSettingsData(freshCfg);
+      setProvider(freshCfg.settings.default_provider || "ollama");
+    }
+  };
+
+  const handleBranchesPruned = async () => {
+    if (activeSceneId) {
+      await refreshMessages(activeSceneId);
+    }
   };
 
   const handleToggleCharacterInScene = async (characterId: string) => {
@@ -430,11 +518,15 @@ export default function App() {
             onDeleteStory={handleDeleteStory}
             onSelectScene={setActiveSceneId}
             onNewScene={() => setNewSceneOpen(true)}
+            onDeleteScene={handleDeleteScene}
             onEditCharacter={(item) => setCharModal({ open: true, item })}
+            onDeleteCharacter={handleDeleteCharacter}
             onToggleCharacterInScene={handleToggleCharacterInScene}
             onEditPlace={(item) => setPlaceModal({ open: true, item })}
+            onDeletePlace={handleDeletePlace}
             onSetScenePlace={(placeId) => handleUpdateScene({ place_id: placeId })}
             onEditLore={(item) => setLoreModal({ open: true, item })}
+            onDeleteLore={handleDeleteLore}
           />
         )}
 
@@ -473,6 +565,21 @@ export default function App() {
                     <Settings size={12} /> Settings
                   </button>
                 </div>
+              </div>
+            </div>
+          ) : !activeScene ? (
+            <div className="flex-1 flex items-center justify-center px-6">
+              <div className="max-w-xs text-center space-y-4">
+                <p className="font-display text-2xl italic" style={{ color: "var(--ink-secondary)" }}>
+                  No scenes in this notebook yet.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setNewSceneOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded text-xs font-medium cursor-pointer btn-mono-primary"
+                >
+                  <Plus size={13} /> Open a Scene
+                </button>
               </div>
             </div>
           ) : (
@@ -517,7 +624,10 @@ export default function App() {
             characters={characters}
             places={places}
             contextPreview={contextPreview}
+            messageCount={messages.length}
             onUpdateScene={handleUpdateScene}
+            onClearSceneMessages={handleClearSceneMessages}
+            onDeleteScene={handleDeleteScene}
             onRefreshPreview={refreshContextPreview}
           />
         )}
@@ -528,6 +638,13 @@ export default function App() {
         <StoryModal
           initial={storyModalMode === "edit" ? activeStory : null}
           onSave={handleSaveStory}
+          onDelete={
+            storyModalMode === "edit" && activeStory
+              ? async () => {
+                  await handleDeleteStory(activeStory.id);
+                }
+              : undefined
+          }
           onClose={() => setStoryModalMode("closed")}
         />
       )}
@@ -547,8 +664,7 @@ export default function App() {
           onDelete={
             charModal.item
               ? async () => {
-                  await api.deleteCharacter(charModal.item!.id);
-                  setCharacters((prev) => prev.filter((c) => c.id !== charModal.item!.id));
+                  await handleDeleteCharacter(charModal.item!.id);
                 }
               : undefined
           }
@@ -571,8 +687,7 @@ export default function App() {
           onDelete={
             placeModal.item
               ? async () => {
-                  await api.deletePlace(placeModal.item!.id);
-                  setPlaces((prev) => prev.filter((p) => p.id !== placeModal.item!.id));
+                  await handleDeletePlace(placeModal.item!.id);
                 }
               : undefined
           }
@@ -595,8 +710,7 @@ export default function App() {
           onDelete={
             loreModal.item
               ? async () => {
-                  await api.deleteLore(loreModal.item!.id);
-                  setLore((prev) => prev.filter((l) => l.id !== loreModal.item!.id));
+                  await handleDeleteLore(loreModal.item!.id);
                 }
               : undefined
           }
@@ -635,6 +749,8 @@ export default function App() {
           telemetry={telemetry}
           activeStory={activeStory}
           onUpdated={setSettingsData}
+          onArchiveWiped={handleArchiveWiped}
+          onBranchesPruned={handleBranchesPruned}
           onClose={() => setSettingsOpen(false)}
         />
       )}

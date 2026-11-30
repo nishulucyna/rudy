@@ -7,14 +7,16 @@ from fastapi import APIRouter, HTTPException
 
 from ..core.context_compiler import get_active_branch_messages
 from ..core.database import (
+    clear_scene_messages,
     db_session,
-    delete_fts_entry,
+    delete_scene_cascade,
     dump_json_list,
     get_all_settings,
     new_id,
     parse_json_list,
     sync_fts_entry,
     utc_now,
+    vacuum_database,
 )
 from ..core.schemas import (
     CommitSceneGenerateRequest,
@@ -112,9 +114,30 @@ def delete_scene(scene_id: str) -> dict:
         existing = conn.execute("SELECT id FROM scenes WHERE id = ?", (scene_id,)).fetchone()
         if existing is None:
             raise HTTPException(status_code=404, detail="Scene not found")
-        delete_fts_entry(conn, "scene_summary", scene_id)
-        conn.execute("DELETE FROM scenes WHERE id = ?", (scene_id,))
-        return {"deleted": True, "id": scene_id}
+        deleted_messages = delete_scene_cascade(conn, scene_id)
+    compacted = vacuum_database()
+    return {
+        "deleted": True,
+        "id": scene_id,
+        "deleted_messages": deleted_messages,
+        "reclaimed_bytes": compacted["reclaimed_bytes"],
+    }
+
+
+@router.delete("/scenes/{scene_id}/messages")
+def clear_messages_in_scene(scene_id: str) -> dict:
+    with db_session() as conn:
+        existing = conn.execute("SELECT id FROM scenes WHERE id = ?", (scene_id,)).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Scene not found")
+        deleted_messages = clear_scene_messages(conn, scene_id)
+    compacted = vacuum_database()
+    return {
+        "cleared": True,
+        "scene_id": scene_id,
+        "deleted_messages": deleted_messages,
+        "reclaimed_bytes": compacted["reclaimed_bytes"],
+    }
 
 
 def _extract_json_block(raw: str) -> dict:

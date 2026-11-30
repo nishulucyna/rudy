@@ -64,10 +64,12 @@ const inputStyle: React.CSSProperties = {
 export function StoryModal({
   initial,
   onSave,
+  onDelete,
   onClose,
 }: {
   initial: Story | null;
   onSave: (data: Partial<Story> & { title: string }) => Promise<void>;
+  onDelete?: () => Promise<void>;
   onClose: () => void;
 }) {
   const [title, setTitle] = useState(initial?.title || "");
@@ -297,22 +299,45 @@ export function StoryModal({
           />
         </div>
 
-        <div className="flex justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3.5 py-2 rounded text-xs cursor-pointer"
-            style={{ color: "var(--ink-secondary)" }}
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={saving || !title.trim()}
-            className="px-4 py-2 rounded text-xs font-medium cursor-pointer disabled:opacity-40 btn-mono-primary"
-          >
-            {saving ? "Saving…" : initial ? "Save" : "Create"}
-          </button>
+        <div className="flex items-center justify-between pt-2">
+          {initial && onDelete ? (
+            <button
+              type="button"
+              onClick={async () => {
+                if (
+                  window.confirm(
+                    `Permanently delete "${initial.title}" and all its scenes, passages, cast, and notes from the database?`,
+                  )
+                ) {
+                  await onDelete();
+                  onClose();
+                }
+              }}
+              className="flex items-center gap-1 text-xs cursor-pointer"
+              style={{ color: "var(--danger)" }}
+            >
+              <Trash2 size={13} /> Delete Story
+            </button>
+          ) : (
+            <span />
+          )}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3.5 py-2 rounded text-xs cursor-pointer"
+              style={{ color: "var(--ink-secondary)" }}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving || !title.trim()}
+              className="px-4 py-2 rounded text-xs font-medium cursor-pointer disabled:opacity-40 btn-mono-primary"
+            >
+              {saving ? "Saving…" : initial ? "Save" : "Create"}
+            </button>
+          </div>
         </div>
       </form>
     </ModalFrame>

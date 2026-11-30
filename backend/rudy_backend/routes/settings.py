@@ -1,14 +1,28 @@
 from __future__ import annotations
 
 from fastapi import APIRouter
+from pydantic import BaseModel
 
-from ..core.config import get_db_path
-from ..core.database import db_session, get_all_settings, parse_json_list, set_setting
+from ..core.config import DEFAULT_SETTINGS, get_db_path
+from ..core.database import (
+    db_session,
+    delete_message_subtree,
+    get_all_settings,
+    get_storage_stats,
+    parse_json_list,
+    set_setting,
+    utc_now,
+    vacuum_database,
+)
 from ..core.schemas import SettingsUpdate
-from ..providers import GeminiProvider, OllamaProvider
 from ..core.telemetry import get_system_telemetry
+from ..providers import GeminiProvider, OllamaProvider
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
+
+
+class WipeArchiveRequest(BaseModel):
+    reset_settings: bool = False
 
 
 @router.get("")
@@ -66,6 +80,71 @@ async def update_settings(payload: SettingsUpdate) -> dict:
 @router.get("/telemetry")
 def telemetry() -> dict:
     return get_system_telemetry()
+
+
+@router.get("/storage")
+def storage_stats() -> dict:
+    return get_storage_stats()
+
+
+@router.post("/storage/compact")
+def compact_storage() -> dict:
+    return vacuum_database()
+
+
+@router.post("/storage/prune-branches")
+def prune_inactive_branches() -> dict:
+    """Permanently remove all inactive/discarded alternate takes and reclaim disk space."""
+    pruned_messages = 0
+    with db_session() as conn:
+        # Delete top-level inactive roots (cascade removes any descendants under them)
+        inactive_roots = conn.execute(
+            """
+            SELECT id FROM messages
+            WHERE is_active_branch = 0
+              AND (parent_id IS NULL OR parent_id IN (SELECT id FROM messages WHERE is_active_branch = 1))
+            """
+        ).fetchall()
+        for row in inactive_roots:
+            pruned_messages += delete_message_subtree(conn, row["id"])
+        # Catch any remaining unreachable inactive rows
+        leftovers = conn.execute("SELECT id FROM messages WHERE is_active_branch = 0").fetchall()
+        for row in leftovers:
+            pruned_messages += delete_message_subtree(conn, row["id"])
+
+    compacted = vacuum_database()
+    return {
+        "pruned_messages": pruned_messages,
+        **compacted,
+    }
+
+
+@router.post("/storage/wipe-all")
+def wipe_entire_archive(payload: WipeArchiveRequest) -> dict:
+    """Permanently delete all stories, scenes, passages, characters, places, world notes, and FTS5 index, then VACUUM."""
+    with db_session() as conn:
+        conn.execute("DELETE FROM archive_fts")
+        conn.execute("DELETE FROM canon_proposals")
+        conn.execute("DELETE FROM messages")
+        conn.execute("DELETE FROM scenes")
+        conn.execute("DELETE FROM characters")
+        conn.execute("DELETE FROM places")
+        conn.execute("DELETE FROM lore_entries")
+        conn.execute("DELETE FROM stories")
+        if payload.reset_settings:
+            conn.execute("DELETE FROM app_settings")
+            now = utc_now()
+            for key, value in DEFAULT_SETTINGS.items():
+                conn.execute(
+                    "INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)",
+                    (key, value, now),
+                )
+    compacted = vacuum_database()
+    return {
+        "wiped": True,
+        "reset_settings": payload.reset_settings,
+        **compacted,
+    }
 
 
 @router.get("/export/{story_id}")

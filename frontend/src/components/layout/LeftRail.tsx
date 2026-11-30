@@ -17,11 +17,15 @@ interface LeftRailProps {
   onDeleteStory: (storyId: string) => void;
   onSelectScene: (sceneId: string) => void;
   onNewScene: () => void;
+  onDeleteScene: (sceneId: string) => void;
   onEditCharacter: (character: Character | null) => void;
+  onDeleteCharacter: (characterId: string) => void;
   onToggleCharacterInScene: (characterId: string) => void;
   onEditPlace: (place: Place | null) => void;
+  onDeletePlace: (placeId: string) => void;
   onSetScenePlace: (placeId: string) => void;
   onEditLore: (entry: LoreEntry | null) => void;
+  onDeleteLore: (loreId: string) => void;
 }
 
 export function LeftRail({
@@ -37,11 +41,15 @@ export function LeftRail({
   onDeleteStory,
   onSelectScene,
   onNewScene,
+  onDeleteScene,
   onEditCharacter,
+  onDeleteCharacter,
   onToggleCharacterInScene,
   onEditPlace,
+  onDeletePlace,
   onSetScenePlace,
   onEditLore,
+  onDeleteLore,
 }: LeftRailProps) {
   const [tab, setTab] = useState<RailTab>("scenes");
   const [storiesOpen, setStoriesOpen] = useState(false);
@@ -126,22 +134,25 @@ export function LeftRail({
                       {s.scene_count ?? 0} scenes · {s.character_count ?? 0} cast
                     </div>
                   </button>
-                  {stories.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (window.confirm(`Delete "${s.title}" and all its scenes?`)) {
-                          onDeleteStory(s.id);
-                        }
-                      }}
-                      className="opacity-0 group-hover:opacity-100 p-1 rounded cursor-pointer"
-                      style={{ color: "var(--danger)" }}
-                      title="Delete story"
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (
+                        window.confirm(
+                          `Permanently delete "${s.title}" and all its scenes, passages, cast, and notes from the database?`,
+                        )
+                      ) {
+                        onDeleteStory(s.id);
+                        setStoriesOpen(false);
+                      }
+                    }}
+                    className="opacity-0 group-hover:opacity-100 p-1 rounded cursor-pointer transition-opacity"
+                    style={{ color: "var(--danger)" }}
+                    title="Delete story permanently"
+                  >
+                    <Trash2 size={12} />
+                  </button>
                 </div>
               ))
             )}
@@ -208,44 +219,66 @@ export function LeftRail({
             {scenes.map((sc) => {
               const isSelected = sc.id === activeScene?.id;
               return (
-                <button
+                <div
                   key={sc.id}
-                  type="button"
-                  onClick={() => onSelectScene(sc.id)}
-                  className="w-full text-left px-3 py-2.5 rounded polaroid-card cursor-pointer"
+                  className="group relative rounded polaroid-card transition-colors"
                   style={{
                     borderColor: isSelected ? "var(--border-accent)" : undefined,
                     background: isSelected ? "var(--bg-active)" : undefined,
                   }}
                 >
-                  <div className="flex items-center justify-between">
-                    <span
-                      className="font-mono-meta text-[10px] tracking-[0.14em]"
-                      style={{ color: isSelected ? "var(--ink-primary)" : "var(--ink-muted)" }}
-                    >
-                      {String(sc.scene_number).padStart(2, "0")}
-                    </span>
-                    {sc.status === "committed" && (
-                      <span
-                        className="font-mono-meta text-[9px] uppercase tracking-wider"
-                        style={{ color: "var(--ink-muted)" }}
-                      >
-                        archived
-                      </span>
-                    )}
-                  </div>
-                  <div
-                    className="font-display text-[1.05rem] italic mt-0.5 truncate"
-                    style={{ color: isSelected ? "var(--ink-primary)" : "var(--ink-secondary)" }}
+                  <button
+                    type="button"
+                    onClick={() => onSelectScene(sc.id)}
+                    className="w-full text-left px-3 py-2.5 pr-8 cursor-pointer"
                   >
-                    {sc.title}
-                  </div>
-                  {sc.time_atmosphere && (
-                    <div className="text-[11px] mt-0.5 truncate" style={{ color: "var(--ink-muted)" }}>
-                      {sc.time_atmosphere}
+                    <div className="flex items-center justify-between">
+                      <span
+                        className="font-mono-meta text-[10px] tracking-[0.14em]"
+                        style={{ color: isSelected ? "var(--ink-primary)" : "var(--ink-muted)" }}
+                      >
+                        {String(sc.scene_number).padStart(2, "0")}
+                      </span>
+                      {sc.status === "committed" && (
+                        <span
+                          className="font-mono-meta text-[9px] uppercase tracking-wider"
+                          style={{ color: "var(--ink-muted)" }}
+                        >
+                          archived
+                        </span>
+                      )}
                     </div>
-                  )}
-                </button>
+                    <div
+                      className="font-display text-[1.05rem] italic mt-0.5 truncate"
+                      style={{ color: isSelected ? "var(--ink-primary)" : "var(--ink-secondary)" }}
+                    >
+                      {sc.title}
+                    </div>
+                    {sc.time_atmosphere && (
+                      <div className="text-[11px] mt-0.5 truncate" style={{ color: "var(--ink-muted)" }}>
+                        {sc.time_atmosphere}
+                      </div>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (
+                        window.confirm(
+                          `Permanently delete scene "${sc.title}" and all its passages from the database?`,
+                        )
+                      ) {
+                        onDeleteScene(sc.id);
+                      }
+                    }}
+                    title="Delete scene"
+                    className="opacity-0 group-hover:opacity-100 absolute top-2 right-2 p-1 rounded cursor-pointer transition-opacity"
+                    style={{ color: "var(--danger)" }}
+                  >
+                    <Trash2 size={11} />
+                  </button>
+                </div>
               );
             })}
           </>
@@ -277,13 +310,12 @@ export function LeftRail({
                 return (
                   <div
                     key={ch.id}
-                    className="p-2.5 rounded polaroid-card"
+                    className="group p-2.5 rounded polaroid-card"
                     style={{
                       borderColor: inScene ? "var(--border-accent)" : undefined,
                     }}
                   >
-                    {/* Polaroid inner matte strip */}
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start justify-between gap-1.5">
                       <button
                         type="button"
                         onClick={() => onEditCharacter(ch)}
@@ -300,22 +332,38 @@ export function LeftRail({
                           {ch.always_include ? " · pinned" : ""}
                         </div>
                       </button>
-                      {activeScene && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        {activeScene && (
+                          <button
+                            type="button"
+                            onClick={() => onToggleCharacterInScene(ch.id)}
+                            title={inScene ? "Remove from scene" : "Bring into scene"}
+                            className="px-2 py-0.5 rounded text-[9px] font-mono-meta uppercase tracking-wider flex items-center gap-1 cursor-pointer"
+                            style={{
+                              background: inScene ? "var(--ink-primary)" : "transparent",
+                              color: inScene ? "var(--bg-canvas)" : "var(--ink-muted)",
+                              border: "1px solid var(--border-hairline)",
+                            }}
+                          >
+                            {inScene && <Check size={9} />}
+                            <span>{inScene ? "Here" : "Stage"}</span>
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => onToggleCharacterInScene(ch.id)}
-                          title={inScene ? "Remove from scene" : "Bring into scene"}
-                          className="px-2 py-0.5 rounded text-[9px] font-mono-meta uppercase tracking-wider flex items-center gap-1 cursor-pointer shrink-0"
-                          style={{
-                            background: inScene ? "var(--ink-primary)" : "transparent",
-                            color: inScene ? "var(--bg-canvas)" : "var(--ink-muted)",
-                            border: "1px solid var(--border-hairline)",
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (window.confirm(`Permanently delete character "${ch.name}"?`)) {
+                              onDeleteCharacter(ch.id);
+                            }
                           }}
+                          title="Delete character"
+                          className="opacity-0 group-hover:opacity-100 p-1 rounded cursor-pointer transition-opacity"
+                          style={{ color: "var(--danger)" }}
                         >
-                          {inScene && <Check size={9} />}
-                          <span>{inScene ? "Here" : "Stage"}</span>
+                          <Trash2 size={11} />
                         </button>
-                      )}
+                      </div>
                     </div>
                     {ch.dynamic_state && (
                       <p
@@ -361,12 +409,12 @@ export function LeftRail({
                 return (
                   <div
                     key={pl.id}
-                    className="p-2.5 rounded polaroid-card"
+                    className="group p-2.5 rounded polaroid-card"
                     style={{
                       borderColor: isHere ? "var(--border-accent)" : undefined,
                     }}
                   >
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start justify-between gap-1.5">
                       <button
                         type="button"
                         onClick={() => onEditPlace(pl)}
@@ -381,20 +429,36 @@ export function LeftRail({
                           </div>
                         )}
                       </button>
-                      {activeScene && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        {activeScene && (
+                          <button
+                            type="button"
+                            onClick={() => onSetScenePlace(pl.id)}
+                            className="px-2 py-0.5 rounded text-[9px] font-mono-meta uppercase tracking-wider cursor-pointer"
+                            style={{
+                              background: isHere ? "var(--ink-primary)" : "transparent",
+                              color: isHere ? "var(--bg-canvas)" : "var(--ink-muted)",
+                              border: "1px solid var(--border-hairline)",
+                            }}
+                          >
+                            {isHere ? "Here" : "Set"}
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => onSetScenePlace(pl.id)}
-                          className="px-2 py-0.5 rounded text-[9px] font-mono-meta uppercase tracking-wider cursor-pointer shrink-0"
-                          style={{
-                            background: isHere ? "var(--ink-primary)" : "transparent",
-                            color: isHere ? "var(--bg-canvas)" : "var(--ink-muted)",
-                            border: "1px solid var(--border-hairline)",
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (window.confirm(`Permanently delete place "${pl.name}"?`)) {
+                              onDeletePlace(pl.id);
+                            }
                           }}
+                          title="Delete place"
+                          className="opacity-0 group-hover:opacity-100 p-1 rounded cursor-pointer transition-opacity"
+                          style={{ color: "var(--danger)" }}
                         >
-                          {isHere ? "Here" : "Set"}
+                          <Trash2 size={11} />
                         </button>
-                      )}
+                      </div>
                     </div>
                   </div>
                 );
@@ -425,32 +489,50 @@ export function LeftRail({
               </p>
             ) : (
               lore.map((entry) => (
-                <button
-                  key={entry.id}
-                  type="button"
-                  onClick={() => onEditLore(entry)}
-                  className="w-full text-left p-2.5 rounded polaroid-card cursor-pointer"
-                >
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span className="font-display text-base italic truncate">{entry.title}</span>
-                    {entry.pinned && (
-                      <Pin size={10} style={{ color: "var(--ink-secondary)" }} className="shrink-0" />
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 mt-1 font-mono-meta text-[9px] uppercase tracking-wider" style={{ color: "var(--ink-muted)" }}>
-                    <span>{entry.status}</span>
-                    <span>·</span>
-                    <span>{entry.category}</span>
-                  </div>
-                  {entry.content && (
-                    <p
-                      className="text-[11px] mt-1.5 line-clamp-2 leading-relaxed"
-                      style={{ color: "var(--ink-secondary)" }}
+                <div key={entry.id} className="group relative rounded polaroid-card">
+                  <button
+                    type="button"
+                    onClick={() => onEditLore(entry)}
+                    className="w-full text-left p-2.5 pr-8 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="font-display text-base italic truncate">{entry.title}</span>
+                      {entry.pinned && (
+                        <Pin size={10} style={{ color: "var(--ink-secondary)" }} className="shrink-0" />
+                      )}
+                    </div>
+                    <div
+                      className="flex items-center gap-2 mt-1 font-mono-meta text-[9px] uppercase tracking-wider"
+                      style={{ color: "var(--ink-muted)" }}
                     >
-                      {entry.content}
-                    </p>
-                  )}
-                </button>
+                      <span>{entry.status}</span>
+                      <span>·</span>
+                      <span>{entry.category}</span>
+                    </div>
+                    {entry.content && (
+                      <p
+                        className="text-[11px] mt-1.5 line-clamp-2 leading-relaxed"
+                        style={{ color: "var(--ink-secondary)" }}
+                      >
+                        {entry.content}
+                      </p>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (window.confirm(`Permanently delete note "${entry.title}"?`)) {
+                        onDeleteLore(entry.id);
+                      }
+                    }}
+                    title="Delete world note"
+                    className="opacity-0 group-hover:opacity-100 absolute top-2 right-2 p-1 rounded cursor-pointer transition-opacity"
+                    style={{ color: "var(--danger)" }}
+                  >
+                    <Trash2 size={11} />
+                  </button>
+                </div>
               ))
             )}
           </>
