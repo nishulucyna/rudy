@@ -70,6 +70,11 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(data),
     }),
+  mergeCharacter: (keepId: string, duplicateId: string) =>
+    req<Character>(`/api/characters/${keepId}/merge`, {
+      method: "POST",
+      body: JSON.stringify({ duplicate_id: duplicateId }),
+    }),
   promoteCharacter: (characterId: string) =>
     req<Character>(`/api/characters/${characterId}/promote`, { method: "POST" }),
   dismissCharacter: (characterId: string) =>

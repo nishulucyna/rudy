@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import {
   BookOpen,
   Check,
@@ -48,7 +48,7 @@ interface LeftRailProps {
   isScanning: boolean;
 }
 
-export function LeftRail({
+export const LeftRail = memo(function LeftRail({
   stories,
   activeStory,
   scenes,
@@ -82,15 +82,30 @@ export function LeftRail({
   const [passingCharsOpen, setPassingCharsOpen] = useState(false);
   const [passingPlacesOpen, setPassingPlacesOpen] = useState(false);
 
-  const presentSet = new Set(activeScene?.present_character_ids || []);
-  const canonCharacters = characters.filter((c) => c.tier !== "passing");
-  const passingCharacters = characters.filter((c) => c.tier === "passing");
-  const canonPlaces = places.filter((p) => p.tier !== "passing");
-  const passingPlaces = places.filter((p) => p.tier === "passing");
+  const presentSet = useMemo(
+    () => new Set(activeScene?.present_character_ids || []),
+    [activeScene?.present_character_ids],
+  );
+  const canonCharacters = useMemo(
+    () => characters.filter((c) => c.tier !== "passing"),
+    [characters],
+  );
+  const passingCharacters = useMemo(
+    () => characters.filter((c) => c.tier === "passing"),
+    [characters],
+  );
+  const canonPlaces = useMemo(
+    () => places.filter((p) => p.tier !== "passing"),
+    [places],
+  );
+  const passingPlaces = useMemo(
+    () => places.filter((p) => p.tier === "passing"),
+    [places],
+  );
 
   return (
     <aside
-      className="w-[268px] shrink-0 h-full flex flex-col select-none z-10"
+      className="w-[268px] shrink-0 h-full flex flex-col select-none z-10 animate-drawer-left"
       style={{
         borderRight: "1px solid var(--border-hairline)",
         background: "var(--bg-elevated)",
@@ -133,7 +148,7 @@ export function LeftRail({
 
         {storiesOpen && (
           <div
-            className="mt-2 rounded overflow-hidden max-h-52 overflow-y-auto polaroid-card"
+            className="mt-2 rounded overflow-hidden max-h-52 overflow-y-auto polaroid-card animate-passage"
             style={{ borderColor: "var(--border-strong)" }}
           >
             {stories.length === 0 ? (
@@ -413,16 +428,32 @@ export function LeftRail({
                         </button>
                       </div>
                     </div>
-                    {ch.dynamic_state && (
-                      <p
-                        className="text-[11px] mt-2 pt-2 line-clamp-2 leading-relaxed"
-                        style={{
-                          color: "var(--ink-secondary)",
-                          borderTop: "1px solid var(--border-hairline)",
-                        }}
+                    {(ch.dynamic_state || ch.relationships) && (
+                      <div
+                        className="mt-2 pt-2 space-y-1"
+                        style={{ borderTop: "1px solid var(--border-hairline)" }}
                       >
-                        {ch.dynamic_state}
-                      </p>
+                        {ch.dynamic_state && (
+                          <p
+                            className="text-[11px] line-clamp-2 leading-relaxed"
+                            style={{ color: "var(--ink-secondary)" }}
+                          >
+                            {ch.dynamic_state}
+                          </p>
+                        )}
+                        {ch.relationships && (
+                          <p
+                            className="text-[10.5px] line-clamp-1 leading-snug"
+                            style={{ color: "var(--ink-muted)" }}
+                            title={ch.relationships}
+                          >
+                            <span className="font-mono-meta text-[9px] uppercase tracking-[0.12em] mr-1.5">
+                              Ties
+                            </span>
+                            {ch.relationships}
+                          </p>
+                        )}
+                      </div>
                     )}
                   </div>
                 );
@@ -780,4 +811,4 @@ export function LeftRail({
       </div>
     </aside>
   );
-}
+});

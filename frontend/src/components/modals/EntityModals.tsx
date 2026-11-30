@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Trash2, X } from "lucide-react";
+import { GitMerge, Trash2, X } from "lucide-react";
 import type { Character, LoreEntry, Place, Story } from "../../types";
 
 function ModalFrame({
@@ -15,12 +15,12 @@ function ModalFrame({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-backdrop"
       style={{ background: "rgba(0, 0, 0, 0.62)", backdropFilter: "blur(6px)" }}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl max-h-[86vh] rounded-lg flex flex-col overflow-hidden polaroid-card"
+        className="w-full max-w-xl max-h-[86vh] rounded-lg flex flex-col overflow-hidden polaroid-card animate-modal"
         style={{
           background: "var(--bg-surface-solid)",
           borderColor: "var(--border-strong)",
@@ -347,12 +347,16 @@ export function StoryModal({
 /* --- Character Modal --- */
 export function CharacterModal({
   initial,
+  otherCharacters,
   onSave,
+  onMergeDuplicate,
   onDelete,
   onClose,
 }: {
   initial: Character | null;
+  otherCharacters?: Character[];
   onSave: (data: Partial<Character> & { name: string }) => Promise<void>;
+  onMergeDuplicate?: (duplicateId: string) => Promise<void>;
   onDelete?: () => Promise<void>;
   onClose: () => void;
 }) {
@@ -363,6 +367,10 @@ export function CharacterModal({
   const [dynamicState, setDynamicState] = useState(initial?.dynamic_state || "");
   const [relationships, setRelationships] = useState(initial?.relationships || "");
   const [alwaysInclude, setAlwaysInclude] = useState(initial?.always_include || false);
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeTargetId, setMergeTargetId] = useState("");
+  const [merging, setMerging] = useState(false);
+  const [mergeError, setMergeError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -380,6 +388,29 @@ export function CharacterModal({
       always_include: alwaysInclude,
     });
     onClose();
+  };
+
+  const handleMerge = async () => {
+    if (!initial || !onMergeDuplicate || !mergeTargetId) return;
+    const dup = (otherCharacters || []).find((c) => c.id === mergeTargetId);
+    if (!dup) return;
+    if (
+      !window.confirm(
+        `Merge "${dup.name}" into "${initial.name}"? "${dup.name}" will be kept as an alias and its notes, relationships, and scene presence will be combined into this profile.`,
+      )
+    ) {
+      return;
+    }
+    setMerging(true);
+    setMergeError(null);
+    try {
+      await onMergeDuplicate(mergeTargetId);
+      onClose();
+    } catch (err) {
+      setMergeError(err instanceof Error ? err.message : "Could not merge profiles");
+    } finally {
+      setMerging(false);
+    }
   };
 
   return (
@@ -483,6 +514,78 @@ export function CharacterModal({
           />
           Keep pinned in every scene
         </label>
+
+        {initial && onMergeDuplicate && otherCharacters && otherCharacters.length > 0 && (
+          <div
+            className="pt-2.5"
+            style={{ borderTop: "1px solid var(--border-hairline)" }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setMergeOpen((v) => !v);
+                setMergeError(null);
+              }}
+              className="flex items-center gap-1.5 font-mono-meta text-[10px] uppercase tracking-[0.14em] cursor-pointer"
+              style={{ color: "var(--ink-muted)" }}
+            >
+              <GitMerge size={11} />
+              <span>{mergeOpen ? "Hide duplicate merge" : "Merge duplicate profile…"}</span>
+            </button>
+
+            {mergeOpen && (
+              <div
+                className="mt-2.5 p-3 rounded space-y-2.5"
+                style={{
+                  background: "var(--bg-elevated)",
+                  border: "1px solid var(--border-hairline)",
+                }}
+              >
+                <p className="text-[11px] leading-relaxed" style={{ color: "var(--ink-muted)" }}>
+                  Combine an earlier or duplicate card into{" "}
+                  <span style={{ color: "var(--ink-primary)" }}>{initial.name}</span>. Its old name
+                  becomes an alias and its scene presence and relationships are preserved.
+                </p>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={mergeTargetId}
+                    onChange={(e) => setMergeTargetId(e.target.value)}
+                    className="flex-1 px-2.5 py-1.5 rounded text-xs focus:outline-none"
+                    style={{
+                      background: "var(--bg-surface-solid)",
+                      border: "1px solid var(--border-hairline)",
+                    }}
+                  >
+                    <option value="">Choose duplicate profile…</option>
+                    {otherCharacters.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                        {c.tier === "passing" ? " (in passing)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!mergeTargetId || merging}
+                    onClick={handleMerge}
+                    className="px-3 py-1.5 rounded text-xs cursor-pointer disabled:opacity-40"
+                    style={{
+                      border: "1px solid var(--border-strong)",
+                      color: "var(--ink-primary)",
+                    }}
+                  >
+                    {merging ? "Merging…" : "Merge"}
+                  </button>
+                </div>
+                {mergeError && (
+                  <p className="text-[11px]" style={{ color: "var(--danger)" }}>
+                    {mergeError}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="flex items-center justify-between pt-2">
           {initial && onDelete ? (

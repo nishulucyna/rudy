@@ -160,7 +160,7 @@ CREATE INDEX IF NOT EXISTS idx_messages_scene ON messages(scene_id, parent_id, c
 CREATE TABLE IF NOT EXISTS canon_proposals (
     id TEXT PRIMARY KEY,
     scene_id TEXT NOT NULL REFERENCES scenes(id) ON DELETE CASCADE,
-    target_type TEXT NOT NULL CHECK(target_type IN ('scene_summary', 'character_state', 'lore')),
+    target_type TEXT NOT NULL CHECK(target_type IN ('scene_summary', 'character_state', 'character_relationships', 'lore')),
     target_id TEXT,
     title TEXT NOT NULL,
     proposed_content TEXT NOT NULL,
@@ -205,6 +205,31 @@ def init_db() -> None:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN last_seen_scene_id TEXT")
             if "last_seen_turn_id" not in existing_cols:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN last_seen_turn_id TEXT")
+
+        # Idempotent migration to allow 'character_relationships' in canon_proposals CHECK constraint
+        prop_sql_row = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'canon_proposals'"
+        ).fetchone()
+        if prop_sql_row and "character_relationships" not in (prop_sql_row["sql"] or ""):
+            conn.executescript(
+                """
+                ALTER TABLE canon_proposals RENAME TO canon_proposals_old;
+                CREATE TABLE canon_proposals (
+                    id TEXT PRIMARY KEY,
+                    scene_id TEXT NOT NULL REFERENCES scenes(id) ON DELETE CASCADE,
+                    target_type TEXT NOT NULL CHECK(target_type IN ('scene_summary', 'character_state', 'character_relationships', 'lore')),
+                    target_id TEXT,
+                    title TEXT NOT NULL,
+                    proposed_content TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'approved', 'rejected')),
+                    created_at TEXT NOT NULL
+                );
+                INSERT INTO canon_proposals (id, scene_id, target_type, target_id, title, proposed_content, status, created_at)
+                SELECT id, scene_id, target_type, target_id, title, proposed_content, status, created_at
+                FROM canon_proposals_old;
+                DROP TABLE canon_proposals_old;
+                """
+            )
 
 
 def get_all_settings(conn: sqlite3.Connection) -> dict[str, str]:
@@ -309,6 +334,30 @@ def remove_character_from_scenes(conn: sqlite3.Connection, story_id: str, charac
             conn.execute(
                 "UPDATE scenes SET present_character_ids = ? WHERE id = ?",
                 (dump_json_list(cleaned), row["id"]),
+            )
+
+
+def replace_character_in_scenes(
+    conn: sqlite3.Connection,
+    story_id: str,
+    old_character_id: str,
+    new_character_id: str,
+) -> None:
+    """Replace one character ID with another across all scenes (deduplicated)."""
+    rows = conn.execute(
+        "SELECT id, present_character_ids FROM scenes WHERE story_id = ?", (story_id,)
+    ).fetchall()
+    for row in rows:
+        ids = parse_json_list(row["present_character_ids"])
+        if old_character_id in ids:
+            deduped: list[str] = []
+            for cid in ids:
+                target = new_character_id if cid == old_character_id else cid
+                if target not in deduped:
+                    deduped.append(target)
+            conn.execute(
+                "UPDATE scenes SET present_character_ids = ? WHERE id = ?",
+                (dump_json_list(deduped), row["id"]),
             )
 
 

@@ -121,7 +121,7 @@ export interface ContextPreview {
 export interface CanonProposal {
   id: string;
   scene_id: string;
-  target_type: "scene_summary" | "character_state" | "lore";
+  target_type: "scene_summary" | "character_state" | "character_relationships" | "lore";
   target_id: string | null;
   title: string;
   proposed_content: string;
@@ -207,6 +207,8 @@ export interface ExtractEntitiesResult {
   scene: Scene;
   created_canon_names: string[];
   promoted_names: string[];
+  renamed_names?: string[];
+  merged_names?: string[];
   departed_names: string[];
   moved_to_place: string | null;
   passing_added_count: number;

@@ -27,14 +27,24 @@ export function CommitSceneModal({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.listProposals(scene.id).then((list) => {
-      setProposals(list);
-      const map: Record<string, string> = {};
-      list.forEach((p) => {
-        map[p.id] = p.proposed_content;
+    let cancelled = false;
+    api
+      .listProposals(scene.id)
+      .then((list) => {
+        if (cancelled) return;
+        setProposals(list);
+        const map: Record<string, string> = {};
+        list.forEach((p) => {
+          map[p.id] = p.proposed_content;
+        });
+        setEdits(map);
+      })
+      .catch(() => {
+        // ignore transient error if closed
       });
-      setEdits(map);
-    });
+    return () => {
+      cancelled = true;
+    };
   }, [scene.id]);
 
   const handleDraft = async () => {
@@ -69,12 +79,12 @@ export function CommitSceneModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-backdrop"
       style={{ background: "rgba(0, 0, 0, 0.62)", backdropFilter: "blur(6px)" }}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[86vh] rounded-lg flex flex-col overflow-hidden polaroid-card"
+        className="w-full max-w-2xl max-h-[86vh] rounded-lg flex flex-col overflow-hidden polaroid-card animate-modal"
         style={{
           background: "var(--bg-surface-solid)",
           borderColor: "var(--border-strong)",

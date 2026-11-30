@@ -190,7 +190,7 @@ async def propose_scene_commit(scene_id: str, payload: CommitSceneGenerateReques
         chars = [
             dict(r)
             for r in conn.execute(
-                "SELECT id, name, dynamic_state FROM characters WHERE story_id = ? AND tier = 'canon'",
+                "SELECT id, name, aliases, dynamic_state, relationships FROM characters WHERE story_id = ? AND tier = 'canon'",
                 (story_id,),
             ).fetchall()
         ]
@@ -211,14 +211,15 @@ async def propose_scene_commit(scene_id: str, payload: CommitSceneGenerateReques
         for m in messages[-30:]
     )
     char_list_text = "\n".join(
-        f"- {c['name']} (current state: {c['dynamic_state'] or 'none'})" for c in chars
+        f"- {c['name']} | State: {c['dynamic_state'] or 'none'} | Relationships: {c['relationships'] or 'none'}"
+        for c in chars
     ) or "- (no character sheets yet)"
 
     sys_prompt = (
         "You are a meticulous literary continuity archivist. "
         "Given a roleplay scene transcript, return ONLY valid JSON with three keys:\n"
         '1. "scene_summary": a concise 3-5 sentence chronological summary capturing concrete events, emotional shifts, and unresolved threads.\n'
-        '2. "character_updates": an array of objects {"character_name": string, "updated_dynamic_state": string} ONLY for characters whose mood, injuries, goals, or relationship changed.\n'
+        '2. "character_updates": an array of objects {"character_name": string, "updated_dynamic_state": string, "updated_relationships": string} ONLY for characters whose mood, injuries, goals, or relationships changed (carry forward existing relationships and add/revise what shifted; leave either field empty if unchanged).\n'
         '3. "new_lore": an array of objects {"title": string, "content": string} ONLY for genuinely new canonical facts, promises, secrets, or world rules established in this scene.\n'
         "Do not invent facts not present in the transcript. Return pure JSON only."
     )
@@ -235,7 +236,7 @@ async def propose_scene_commit(scene_id: str, payload: CommitSceneGenerateReques
             model=model_name,
             context_tokens=ctx_tokens,
             temperature=0.25,
-            max_output_tokens=1100,
+            max_output_tokens=1200,
         ),
     )
 
@@ -244,7 +245,12 @@ async def propose_scene_commit(scene_id: str, payload: CommitSceneGenerateReques
     except Exception:
         parsed = {"scene_summary": raw_output.strip(), "character_updates": [], "new_lore": []}
 
-    char_by_name = {c["name"].strip().lower(): c["id"] for c in chars}
+    char_by_key: dict[str, dict] = {}
+    for c in chars:
+        char_by_key[c["name"].strip().lower()] = c
+        for alias in parse_json_list(c.get("aliases")):
+            char_by_key[alias.strip().lower()] = c
+
     now = utc_now()
     created: list[dict] = []
 
@@ -268,24 +274,44 @@ async def propose_scene_commit(scene_id: str, payload: CommitSceneGenerateReques
             created.append(dict(conn.execute("SELECT * FROM canon_proposals WHERE id = ?", (pid,)).fetchone()))
 
         for upd in parsed.get("character_updates", []) or []:
+            if not isinstance(upd, dict):
+                continue
             cname = str(upd.get("character_name", "")).strip()
             cstate = str(upd.get("updated_dynamic_state", "")).strip()
-            if not cname or not cstate:
+            crel = str(upd.get("updated_relationships", "")).strip()
+            if not cname:
                 continue
-            target_cid = char_by_name.get(cname.lower())
-            if not target_cid:
+            target_char = char_by_key.get(cname.lower())
+            if not target_char:
                 continue
-            pid = new_id()
-            conn.execute(
-                """
-                INSERT INTO canon_proposals (id, scene_id, target_type, target_id, title, proposed_content, status, created_at)
-                VALUES (?, ?, 'character_state', ?, ?, ?, 'pending', ?)
-                """,
-                (pid, scene_id, target_cid, f"State Update · {cname}", cstate, now),
-            )
-            created.append(dict(conn.execute("SELECT * FROM canon_proposals WHERE id = ?", (pid,)).fetchone()))
+            target_cid = target_char["id"]
+            display_name = target_char["name"]
+
+            if cstate and cstate.lower() != (target_char["dynamic_state"] or "").strip().lower():
+                pid = new_id()
+                conn.execute(
+                    """
+                    INSERT INTO canon_proposals (id, scene_id, target_type, target_id, title, proposed_content, status, created_at)
+                    VALUES (?, ?, 'character_state', ?, ?, ?, 'pending', ?)
+                    """,
+                    (pid, scene_id, target_cid, f"State Update · {display_name}", cstate, now),
+                )
+                created.append(dict(conn.execute("SELECT * FROM canon_proposals WHERE id = ?", (pid,)).fetchone()))
+
+            if crel and crel.lower() != (target_char["relationships"] or "").strip().lower():
+                pid = new_id()
+                conn.execute(
+                    """
+                    INSERT INTO canon_proposals (id, scene_id, target_type, target_id, title, proposed_content, status, created_at)
+                    VALUES (?, ?, 'character_relationships', ?, ?, ?, 'pending', ?)
+                    """,
+                    (pid, scene_id, target_cid, f"Relationships · {display_name}", crel, now),
+                )
+                created.append(dict(conn.execute("SELECT * FROM canon_proposals WHERE id = ?", (pid,)).fetchone()))
 
         for lore in parsed.get("new_lore", []) or []:
+            if not isinstance(lore, dict):
+                continue
             ltitle = str(lore.get("title", "")).strip()
             lcontent = str(lore.get("content", "")).strip()
             if not ltitle or not lcontent:
@@ -342,6 +368,21 @@ def decide_proposal(proposal_id: str, payload: ProposalDecisionRequest) -> dict:
             elif prop["target_type"] == "character_state" and prop["target_id"]:
                 conn.execute(
                     "UPDATE characters SET dynamic_state = ?, updated_at = ? WHERE id = ?",
+                    (final_content, now, prop["target_id"]),
+                )
+                crow = conn.execute("SELECT * FROM characters WHERE id = ?", (prop["target_id"],)).fetchone()
+                if crow:
+                    sync_fts_entry(
+                        conn,
+                        crow["story_id"],
+                        "character",
+                        crow["id"],
+                        crow["name"],
+                        f"{crow['static_core']}\n{crow['dynamic_state']}\n{crow['relationships']}",
+                    )
+            elif prop["target_type"] == "character_relationships" and prop["target_id"]:
+                conn.execute(
+                    "UPDATE characters SET relationships = ?, updated_at = ? WHERE id = ?",
                     (final_content, now, prop["target_id"]),
                 )
                 crow = conn.execute("SELECT * FROM characters WHERE id = ?", (prop["target_id"],)).fetchone()

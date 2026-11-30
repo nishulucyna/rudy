@@ -17,6 +17,20 @@ RECOMMENDED_API_MODELS = [
 ]
 
 
+async def _close_client_safely(client: genai.Client) -> None:
+    try:
+        aio = getattr(client, "aio", None)
+        if aio is not None and hasattr(aio, "aclose"):
+            await aio.aclose()
+    except Exception:
+        pass
+    try:
+        if hasattr(client, "close"):
+            client.close()
+    except Exception:
+        pass
+
+
 class GeminiProvider(LLMProvider):
     name = "gemini"
 
@@ -35,8 +49,8 @@ class GeminiProvider(LLMProvider):
         seen = {m["id"] for m in models}
         if not self.api_key:
             return models
+        client = self._client()
         try:
-            client = self._client()
             pager = await client.aio.models.list()
             async for item in pager:
                 raw_name = getattr(item, "name", "") or ""
@@ -56,6 +70,8 @@ class GeminiProvider(LLMProvider):
                 seen.add(model_id)
         except Exception:
             pass
+        finally:
+            await _close_client_safely(client)
         return models
 
     @staticmethod
@@ -86,23 +102,26 @@ class GeminiProvider(LLMProvider):
         params: GenerationParams,
     ) -> AsyncIterator[str]:
         client = self._client()
-        model_name = params.model or "gemini-4-hydrogen"
-        config = types.GenerateContentConfig(
-            system_instruction=system_prompt,
-            temperature=params.temperature,
-            top_p=params.top_p,
-            max_output_tokens=params.max_output_tokens,
-        )
-        contents = self._to_gemini_contents(messages)
-        stream = await client.aio.models.generate_content_stream(
-            model=model_name,
-            contents=contents,
-            config=config,
-        )
-        async for chunk in stream:
-            text = getattr(chunk, "text", None)
-            if text:
-                yield text
+        try:
+            model_name = params.model or "gemini-4-hydrogen"
+            config = types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                temperature=params.temperature,
+                top_p=params.top_p,
+                max_output_tokens=params.max_output_tokens,
+            )
+            contents = self._to_gemini_contents(messages)
+            stream = await client.aio.models.generate_content_stream(
+                model=model_name,
+                contents=contents,
+                config=config,
+            )
+            async for chunk in stream:
+                text = getattr(chunk, "text", None)
+                if text:
+                    yield text
+        finally:
+            await _close_client_safely(client)
 
     async def complete_text(
         self,
@@ -111,15 +130,18 @@ class GeminiProvider(LLMProvider):
         params: GenerationParams,
     ) -> str:
         client = self._client()
-        model_name = params.model or "gemini-4-hydrogen"
-        config = types.GenerateContentConfig(
-            system_instruction=system_prompt,
-            temperature=min(0.4, params.temperature),
-            max_output_tokens=max(1000, params.max_output_tokens),
-        )
-        resp = await client.aio.models.generate_content(
-            model=model_name,
-            contents=user_prompt,
-            config=config,
-        )
-        return (getattr(resp, "text", None) or "").strip()
+        try:
+            model_name = params.model or "gemini-4-hydrogen"
+            config = types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                temperature=min(0.4, params.temperature),
+                max_output_tokens=max(1000, params.max_output_tokens),
+            )
+            resp = await client.aio.models.generate_content(
+                model=model_name,
+                contents=user_prompt,
+                config=config,
+            )
+            return (getattr(resp, "text", None) or "").strip()
+        finally:
+            await _close_client_safely(client)

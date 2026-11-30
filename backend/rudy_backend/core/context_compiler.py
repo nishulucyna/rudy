@@ -5,7 +5,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from typing import Any
 
-from .database import estimate_tokens, parse_json_list
+from .database import estimate_tokens, get_all_settings, parse_json_list
 
 
 POV_DESCRIPTIONS = {
@@ -81,6 +81,53 @@ STOPWORDS = {
     "watch", "were", "what", "when", "where", "which", "while", "with", "without",
     "would", "youre", "your",
 }
+
+
+def _passage_length_directive(max_output_tokens: int) -> tuple[str, str]:
+    """Translate the live Passage Length token budget into an explicit prose-length directive.
+
+    Returns (prompt_directive, short_badge_label).
+    """
+    tok = max(200, min(2400, int(max_output_tokens)))
+    if tok <= 300:
+        lo = max(65, int(tok * 0.42))
+        hi = max(115, int(tok * 0.66))
+        return (
+            f"Target passage length: a brief, crisp beat — 1 tight paragraph (~{lo}–{hi} words). "
+            f"Keep it focused and land cleanly on a complete sentence well within the {tok}-token ceiling.",
+            f"~{tok} tok · 1 ¶",
+        )
+    if tok <= 550:
+        lo = int(tok * 0.46)
+        hi = int(tok * 0.70)
+        return (
+            f"Target passage length: concise and taut — 2–3 compact paragraphs (~{lo}–{hi} words). "
+            f"Advance one clear beat and finish cleanly on a complete sentence.",
+            f"~{tok} tok · 2–3 ¶",
+        )
+    if tok <= 900:
+        lo = int(tok * 0.48)
+        hi = int(tok * 0.72)
+        return (
+            f"Target passage length: well-paced literary continuation — 3–4 full paragraphs (~{lo}–{hi} words). "
+            f"Let dialogue, gesture, and atmosphere breathe, ending on a natural pause.",
+            f"~{tok} tok · 3–4 ¶",
+        )
+    if tok <= 1350:
+        lo = int(tok * 0.50)
+        hi = int(tok * 0.74)
+        return (
+            f"Target passage length: richly developed continuation — 5–7 substantial paragraphs (~{lo}–{hi} words). "
+            f"Unfold layered beats, sensory texture, and subtext rather than stopping early.",
+            f"~{tok} tok · 5–7 ¶",
+        )
+    lo = int(tok * 0.52)
+    hi = int(tok * 0.75)
+    return (
+        f"Target passage length: expansive chapter-length continuation — 7–10+ rich paragraphs (~{lo}–{hi} words). "
+        f"Immerse deeply in setting, interiority, and multi-beat exchanges without padding or ending prematurely.",
+        f"~{tok} tok · 7+ ¶",
+    )
 
 
 @dataclass
@@ -202,6 +249,7 @@ def compile_scene_context(
     total_budget: int,
     draft_input: str = "",
     exclude_message_id: str | None = None,
+    max_output_tokens: int | None = None,
 ) -> CompiledContext:
     scene_row = conn.execute("SELECT * FROM scenes WHERE id = ?", (scene_id,)).fetchone()
     if scene_row is None:
@@ -213,17 +261,25 @@ def compile_scene_context(
         raise ValueError(f"Story not found: {scene['story_id']}")
     story = dict(story_row)
 
-    # Budget allocation adapts cleanly between local (e.g. 6.5K) and cloud Gemini (e.g. 24K)
-    safe_total = max(2500, total_budget)
-    reserve_output = min(900, int(safe_total * 0.14))
-    usable = safe_total - reserve_output
+    if max_output_tokens is None:
+        app_cfg = get_all_settings(conn)
+        try:
+            max_output_tokens = int(app_cfg.get("max_output_tokens", "700"))
+        except (TypeError, ValueError):
+            max_output_tokens = 700
+    max_out = max(200, min(2400, int(max_output_tokens)))
 
-    b_voice = min(550, int(usable * 0.09))
+    # Budget allocation adapts dynamically to both context window and live Passage Length setting
+    safe_total = max(2500, total_budget)
+    reserve_output = min(max_out, int(safe_total * 0.35))
+    usable = max(1600, safe_total - reserve_output)
+
+    b_voice = min(600, int(usable * 0.10))
     b_scene = min(700, int(usable * 0.10))
     b_cast = min(1800, int(usable * 0.22))
     b_lore = min(1400, int(usable * 0.15))
     b_summaries = min(1400, int(usable * 0.12))
-    b_turns = max(1200, usable - (b_voice + b_scene + b_cast + b_lore + b_summaries))
+    b_turns = max(1000, usable - (b_voice + b_scene + b_cast + b_lore + b_summaries))
 
     active_chain = get_active_branch_messages(conn, scene_id)
     if exclude_message_id:
@@ -237,6 +293,7 @@ def compile_scene_context(
     recent_haystack = "\n".join(recent_text_parts).lower()
 
     # 1. Voice & Rules bucket
+    length_directive, length_badge = _passage_length_directive(max_out)
     protagonist_rule = (
         f"NEVER write dialogue, internal decisions, or unprompted physical actions for {story['protagonist_name']} (the user's protagonist) beyond what the user explicitly writes."
         if story["protagonist_name"].strip()
@@ -247,7 +304,7 @@ def compile_scene_context(
         "Respond directly as the next story continuation—never add assistant preambles, meta commentary, or out-of-character notes.",
         POV_DESCRIPTIONS.get(story["pov"], POV_DESCRIPTIONS["third_limited"]),
         TENSE_DESCRIPTIONS.get(story["tense"], TENSE_DESCRIPTIONS["past"]),
-        LENGTH_DESCRIPTIONS.get(story["prose_length"], LENGTH_DESCRIPTIONS["medium"]),
+        length_directive,
         DIALOGUE_DESCRIPTIONS.get(story["dialogue_density"], DIALOGUE_DESCRIPTIONS["balanced"]),
         DESCRIPTION_DESCRIPTIONS.get(story["description_density"], DESCRIPTION_DESCRIPTIONS["atmospheric"]),
         PACING_DESCRIPTIONS.get(story["pacing"], PACING_DESCRIPTIONS["measured"]),
@@ -268,7 +325,7 @@ def compile_scene_context(
         budget=b_voice,
         tokens=estimate_tokens(voice_text),
         content=voice_text,
-        items=[story["pov"], story["tone"], story["prose_length"]],
+        items=[story["pov"], story["tone"], length_badge],
     )
 
     # 2. Active Scene State bucket

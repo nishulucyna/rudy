@@ -36,7 +36,9 @@ export default function App() {
     return saved === "light" ? "light" : "dark";
   });
 
-  const [leftOpen, setLeftOpen] = useState(true);
+  const [leftOpen, setLeftOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 780 : true,
+  );
   const [rightOpen, setRightOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
 
@@ -61,8 +63,12 @@ export default function App() {
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [isScanningEntities, setIsScanningEntities] = useState(false);
   const [notedToast, setNotedToast] = useState<string | null>(null);
+
   const notedTimerRef = useRef<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const streamBufferRef = useRef("");
+  const rafRef = useRef<number | null>(null);
+  const previewSeqRef = useRef(0);
 
   // Modals
   const [storyModalMode, setStoryModalMode] = useState<"closed" | "new" | "edit">("closed");
@@ -82,10 +88,94 @@ export default function App() {
   const [commitModalOpen, setCommitModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
+  // Global unmount cleanup for timers, RAF, and active streams
+  useEffect(() => {
+    return () => {
+      if (notedTimerRef.current !== null) window.clearTimeout(notedTimerRef.current);
+      if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
+      abortRef.current?.abort();
+    };
+  }, []);
+
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem("rudy-theme", theme);
   }, [theme]);
+
+  // Responsive panel management so the manuscript stays readable at any window width
+  useEffect(() => {
+    let resizeRaf: number | null = null;
+    const onResize = () => {
+      if (resizeRaf !== null) return;
+      resizeRaf = window.requestAnimationFrame(() => {
+        resizeRaf = null;
+        const w = window.innerWidth;
+        if (w < 760) {
+          setLeftOpen(false);
+          setRightOpen(false);
+        } else if (w < 1040) {
+          setRightOpen((prev) => (prev && leftOpen ? false : prev));
+        }
+      });
+    };
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => {
+      window.removeEventListener("resize", onResize);
+      if (resizeRaf !== null) window.cancelAnimationFrame(resizeRaf);
+    };
+  }, [leftOpen]);
+
+  // Quiet keyboard shortcuts: Esc (close modals / exit focus), Ctrl+Shift+F (focus), Ctrl+[ / Ctrl+] (panels)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (settingsOpen) return; // SettingsModal handles Esc & flushes pending live saves
+        if (commitModalOpen) {
+          setCommitModalOpen(false);
+        } else if (newSceneOpen) {
+          setNewSceneOpen(false);
+        } else if (loreModal.open) {
+          setLoreModal({ open: false, item: null });
+        } else if (placeModal.open) {
+          setPlaceModal({ open: false, item: null });
+        } else if (charModal.open) {
+          setCharModal({ open: false, item: null });
+        } else if (storyModalMode !== "closed") {
+          setStoryModalMode("closed");
+        } else if (focusMode) {
+          setFocusMode(false);
+        }
+        return;
+      }
+
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+
+      if (e.shiftKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        setFocusMode((v) => !v);
+      } else if (!e.shiftKey && e.key === "[") {
+        e.preventDefault();
+        setFocusMode(false);
+        setLeftOpen((v) => !v);
+      } else if (!e.shiftKey && e.key === "]") {
+        e.preventDefault();
+        setFocusMode(false);
+        setRightOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    settingsOpen,
+    commitModalOpen,
+    newSceneOpen,
+    loreModal.open,
+    placeModal.open,
+    charModal.open,
+    storyModalMode,
+    focusMode,
+  ]);
 
   const activeStory = useMemo(
     () => stories.find((s) => s.id === activeStoryId) || null,
@@ -182,10 +272,16 @@ export default function App() {
 
   useEffect(() => {
     if (!backendReady || !settingsOpen) return;
+    let cancelled = false;
     api
       .getTelemetry()
-      .then(setTelemetry)
+      .then((tel) => {
+        if (!cancelled) setTelemetry(tel);
+      })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [backendReady, settingsOpen]);
 
   const refreshMessages = useCallback(async (sceneId: string) => {
@@ -204,9 +300,12 @@ export default function App() {
 
   const refreshContextPreview = useCallback(async () => {
     if (!activeSceneId) return;
+    const seq = ++previewSeqRef.current;
     try {
       const prev = await api.previewContext(activeSceneId, draft, provider);
-      setContextPreview(prev);
+      if (seq === previewSeqRef.current) {
+        setContextPreview(prev);
+      }
     } catch {
       // ignore transient errors
     }
@@ -214,10 +313,10 @@ export default function App() {
 
   useEffect(() => {
     if (!activeSceneId || !rightOpen) return;
-    const handle = setTimeout(() => {
-      refreshContextPreview();
+    const handle = window.setTimeout(() => {
+      void refreshContextPreview();
     }, 280);
-    return () => clearTimeout(handle);
+    return () => window.clearTimeout(handle);
   }, [
     activeSceneId,
     rightOpen,
@@ -228,11 +327,14 @@ export default function App() {
     places,
     lore,
     messages.length,
+    settingsData?.settings.max_output_tokens,
+    settingsData?.settings.ollama_context_tokens,
+    settingsData?.settings.gemini_context_tokens,
     refreshContextPreview,
   ]);
 
   const showNotedToast = useCallback((text: string) => {
-    if (notedTimerRef.current) window.clearTimeout(notedTimerRef.current);
+    if (notedTimerRef.current !== null) window.clearTimeout(notedTimerRef.current);
     setNotedToast(text);
     notedTimerRef.current = window.setTimeout(() => {
       setNotedToast(null);
@@ -240,10 +342,33 @@ export default function App() {
     }, 4200);
   }, []);
 
-  const handleSelectStory = async (storyId: string) => {
-    setActiveStoryId(storyId);
-    await loadStoryBundle(storyId);
-  };
+  const pushStreamToken = useCallback((text: string) => {
+    streamBufferRef.current += text;
+    if (rafRef.current === null) {
+      rafRef.current = window.requestAnimationFrame(() => {
+        rafRef.current = null;
+        setStreamingText(streamBufferRef.current);
+      });
+    }
+  }, []);
+
+  const resetStreamVisuals = useCallback(() => {
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    streamBufferRef.current = "";
+    setIsStreaming(false);
+    setStreamingText("");
+  }, []);
+
+  const handleSelectStory = useCallback(
+    async (storyId: string) => {
+      setActiveStoryId(storyId);
+      await loadStoryBundle(storyId);
+    },
+    [loadStoryBundle],
+  );
 
   const handleSaveStory = async (data: Partial<Story> & { title: string }) => {
     if (storyModalMode === "edit" && activeStory) {
@@ -257,129 +382,176 @@ export default function App() {
     }
   };
 
-  const handleDeleteStory = async (storyId: string) => {
-    await api.deleteStory(storyId);
-    const remaining = stories.filter((s) => s.id !== storyId);
-    setStories(remaining);
-    if (activeStoryId === storyId) {
-      const next = remaining[0] || null;
-      setActiveStoryId(next?.id || null);
-      if (next) await loadStoryBundle(next.id);
-      else {
-        setScenes([]);
-        setActiveSceneId(null);
-        setCharacters([]);
-        setPlaces([]);
-        setLore([]);
+  const handleDeleteStory = useCallback(
+    async (storyId: string) => {
+      await api.deleteStory(storyId);
+      const remaining = stories.filter((s) => s.id !== storyId);
+      setStories(remaining);
+      if (activeStoryId === storyId) {
+        const next = remaining[0] || null;
+        setActiveStoryId(next?.id || null);
+        if (next) await loadStoryBundle(next.id);
+        else {
+          setScenes([]);
+          setActiveSceneId(null);
+          setCharacters([]);
+          setPlaces([]);
+          setLore([]);
+          setMessages([]);
+          setContextPreview(null);
+        }
+      }
+    },
+    [stories, activeStoryId, loadStoryBundle],
+  );
+
+  const handleUpdateScene = useCallback(
+    async (patch: Partial<Scene>) => {
+      if (!activeScene) return;
+      const updated = await api.updateScene(activeScene.id, patch);
+      setScenes((prev) => prev.map((sc) => (sc.id === updated.id ? updated : sc)));
+    },
+    [activeScene],
+  );
+
+  const handleDeleteScene = useCallback(
+    async (sceneId: string) => {
+      await api.deleteScene(sceneId);
+      const remaining = scenes.filter((sc) => sc.id !== sceneId);
+      setScenes(remaining);
+      if (activeStoryId) {
+        setStories((prev) =>
+          prev.map((s) =>
+            s.id === activeStoryId ? { ...s, scene_count: remaining.length } : s,
+          ),
+        );
+      }
+      if (activeSceneId === sceneId) {
+        const next = remaining[remaining.length - 1] || null;
+        setActiveSceneId(next?.id || null);
+        if (!next) {
+          setMessages([]);
+          setContextPreview(null);
+        }
+      }
+    },
+    [scenes, activeStoryId, activeSceneId],
+  );
+
+  const handleClearSceneMessages = useCallback(
+    async (sceneId: string) => {
+      await api.clearSceneMessages(sceneId);
+      if (activeSceneId === sceneId) {
         setMessages([]);
         setContextPreview(null);
       }
-    }
-  };
+    },
+    [activeSceneId],
+  );
 
-  const handleUpdateScene = async (patch: Partial<Scene>) => {
-    if (!activeScene) return;
-    const updated = await api.updateScene(activeScene.id, patch);
-    setScenes((prev) => prev.map((sc) => (sc.id === updated.id ? updated : sc)));
-  };
-
-  const handleDeleteScene = async (sceneId: string) => {
-    await api.deleteScene(sceneId);
-    const remaining = scenes.filter((sc) => sc.id !== sceneId);
-    setScenes(remaining);
-    if (activeStoryId) {
-      setStories((prev) =>
-        prev.map((s) =>
-          s.id === activeStoryId ? { ...s, scene_count: remaining.length } : s,
-        ),
+  const handleDeleteCharacter = useCallback(
+    async (characterId: string) => {
+      await api.deleteCharacter(characterId);
+      const nextChars = characters.filter((c) => c.id !== characterId);
+      setCharacters(nextChars);
+      setScenes((prev) =>
+        prev.map((sc) => ({
+          ...sc,
+          present_character_ids: sc.present_character_ids.filter((id) => id !== characterId),
+        })),
       );
-    }
-    if (activeSceneId === sceneId) {
-      const next = remaining[remaining.length - 1] || null;
-      setActiveSceneId(next?.id || null);
-      if (!next) {
-        setMessages([]);
-        setContextPreview(null);
+      syncStoryCounts(activeStoryId, nextChars, places);
+    },
+    [characters, places, activeStoryId, syncStoryCounts],
+  );
+
+  const handleMergeCharacter = useCallback(
+    async (keepId: string, duplicateId: string) => {
+      const merged = await api.mergeCharacter(keepId, duplicateId);
+      if (activeStoryId) {
+        const [chList, scList] = await Promise.all([
+          api.listCharacters(activeStoryId),
+          api.listScenes(activeStoryId),
+        ]);
+        setCharacters(chList);
+        setScenes(scList);
+        syncStoryCounts(activeStoryId, chList, places);
       }
-    }
-  };
+      showNotedToast(`Merged · ${merged.name}`);
+    },
+    [activeStoryId, places, syncStoryCounts, showNotedToast],
+  );
 
-  const handleClearSceneMessages = async (sceneId: string) => {
-    await api.clearSceneMessages(sceneId);
-    if (activeSceneId === sceneId) {
-      setMessages([]);
-      setContextPreview(null);
-    }
-  };
+  const handlePromoteCharacter = useCallback(
+    async (characterId: string) => {
+      const promoted = await api.promoteCharacter(characterId);
+      const nextChars = characters.map((c) => (c.id === promoted.id ? promoted : c));
+      setCharacters(nextChars);
+      syncStoryCounts(activeStoryId, nextChars, places);
+      showNotedToast(`Kept · ${promoted.name}`);
+    },
+    [characters, places, activeStoryId, syncStoryCounts, showNotedToast],
+  );
 
-  const handleDeleteCharacter = async (characterId: string) => {
-    await api.deleteCharacter(characterId);
-    const nextChars = characters.filter((c) => c.id !== characterId);
-    setCharacters(nextChars);
-    setScenes((prev) =>
-      prev.map((sc) => ({
-        ...sc,
-        present_character_ids: sc.present_character_ids.filter((id) => id !== characterId),
-      })),
-    );
-    syncStoryCounts(activeStoryId, nextChars, places);
-  };
+  const handleDismissCharacter = useCallback(
+    async (characterId: string) => {
+      await api.dismissCharacter(characterId);
+      const nextChars = characters.filter((c) => c.id !== characterId);
+      setCharacters(nextChars);
+      setScenes((prev) =>
+        prev.map((sc) => ({
+          ...sc,
+          present_character_ids: sc.present_character_ids.filter((id) => id !== characterId),
+        })),
+      );
+      syncStoryCounts(activeStoryId, nextChars, places);
+    },
+    [characters, places, activeStoryId, syncStoryCounts],
+  );
 
-  const handlePromoteCharacter = async (characterId: string) => {
-    const promoted = await api.promoteCharacter(characterId);
-    const nextChars = characters.map((c) => (c.id === promoted.id ? promoted : c));
-    setCharacters(nextChars);
-    syncStoryCounts(activeStoryId, nextChars, places);
-    showNotedToast(`Kept · ${promoted.name}`);
-  };
+  const handleDeletePlace = useCallback(
+    async (placeId: string) => {
+      await api.deletePlace(placeId);
+      const nextPlaces = places.filter((p) => p.id !== placeId);
+      setPlaces(nextPlaces);
+      setScenes((prev) =>
+        prev.map((sc) => (sc.place_id === placeId ? { ...sc, place_id: null } : sc)),
+      );
+      syncStoryCounts(activeStoryId, characters, nextPlaces);
+    },
+    [places, characters, activeStoryId, syncStoryCounts],
+  );
 
-  const handleDismissCharacter = async (characterId: string) => {
-    await api.dismissCharacter(characterId);
-    const nextChars = characters.filter((c) => c.id !== characterId);
-    setCharacters(nextChars);
-    setScenes((prev) =>
-      prev.map((sc) => ({
-        ...sc,
-        present_character_ids: sc.present_character_ids.filter((id) => id !== characterId),
-      })),
-    );
-    syncStoryCounts(activeStoryId, nextChars, places);
-  };
+  const handlePromotePlace = useCallback(
+    async (placeId: string) => {
+      const promoted = await api.promotePlace(placeId);
+      const nextPlaces = places.map((p) => (p.id === promoted.id ? promoted : p));
+      setPlaces(nextPlaces);
+      syncStoryCounts(activeStoryId, characters, nextPlaces);
+      showNotedToast(`Kept · ${promoted.name}`);
+    },
+    [places, characters, activeStoryId, syncStoryCounts, showNotedToast],
+  );
 
-  const handleDeletePlace = async (placeId: string) => {
-    await api.deletePlace(placeId);
-    const nextPlaces = places.filter((p) => p.id !== placeId);
-    setPlaces(nextPlaces);
-    setScenes((prev) =>
-      prev.map((sc) => (sc.place_id === placeId ? { ...sc, place_id: null } : sc)),
-    );
-    syncStoryCounts(activeStoryId, characters, nextPlaces);
-  };
+  const handleDismissPlace = useCallback(
+    async (placeId: string) => {
+      await api.dismissPlace(placeId);
+      const nextPlaces = places.filter((p) => p.id !== placeId);
+      setPlaces(nextPlaces);
+      setScenes((prev) =>
+        prev.map((sc) => (sc.place_id === placeId ? { ...sc, place_id: null } : sc)),
+      );
+      syncStoryCounts(activeStoryId, characters, nextPlaces);
+    },
+    [places, characters, activeStoryId, syncStoryCounts],
+  );
 
-  const handlePromotePlace = async (placeId: string) => {
-    const promoted = await api.promotePlace(placeId);
-    const nextPlaces = places.map((p) => (p.id === promoted.id ? promoted : p));
-    setPlaces(nextPlaces);
-    syncStoryCounts(activeStoryId, characters, nextPlaces);
-    showNotedToast(`Kept · ${promoted.name}`);
-  };
-
-  const handleDismissPlace = async (placeId: string) => {
-    await api.dismissPlace(placeId);
-    const nextPlaces = places.filter((p) => p.id !== placeId);
-    setPlaces(nextPlaces);
-    setScenes((prev) =>
-      prev.map((sc) => (sc.place_id === placeId ? { ...sc, place_id: null } : sc)),
-    );
-    syncStoryCounts(activeStoryId, characters, nextPlaces);
-  };
-
-  const handleDeleteLore = async (loreId: string) => {
+  const handleDeleteLore = useCallback(async (loreId: string) => {
     await api.deleteLore(loreId);
     setLore((prev) => prev.filter((l) => l.id !== loreId));
-  };
+  }, []);
 
-  const handleArchiveWiped = async (resetSettings: boolean) => {
+  const handleArchiveWiped = useCallback(async (resetSettings: boolean) => {
     setStories([]);
     setActiveStoryId(null);
     setScenes([]);
@@ -396,13 +568,13 @@ export default function App() {
       setSettingsData(freshCfg);
       setProvider(freshCfg.settings.default_provider || "ollama");
     }
-  };
+  }, []);
 
-  const handleBranchesPruned = async () => {
+  const handleBranchesPruned = useCallback(async () => {
     if (activeSceneId) {
       await refreshMessages(activeSceneId);
     }
-  };
+  }, [activeSceneId, refreshMessages]);
 
   const runEntityExtraction = useCallback(
     async (sceneId: string, fullScene: boolean) => {
@@ -438,22 +610,26 @@ export default function App() {
     [provider, activeStoryId, syncStoryCounts, showNotedToast],
   );
 
-  const handleToggleCharacterInScene = async (characterId: string) => {
-    if (!activeScene) return;
-    const exists = activeScene.present_character_ids.includes(characterId);
-    const nextIds = exists
-      ? activeScene.present_character_ids.filter((id) => id !== characterId)
-      : [...activeScene.present_character_ids, characterId];
-    await handleUpdateScene({ present_character_ids: nextIds });
-  };
+  const handleToggleCharacterInScene = useCallback(
+    async (characterId: string) => {
+      if (!activeScene) return;
+      const exists = activeScene.present_character_ids.includes(characterId);
+      const nextIds = exists
+        ? activeScene.present_character_ids.filter((id) => id !== characterId)
+        : [...activeScene.present_character_ids, characterId];
+      await handleUpdateScene({ present_character_ids: nextIds });
+    },
+    [activeScene, handleUpdateScene],
+  );
 
-  const handleSend = async () => {
+  const handleSend = useCallback(async () => {
     if (!activeSceneId || !draft.trim() || isStreaming) return;
     const content = draft.trim();
     setDraft("");
     setErrorBanner(null);
-    setIsStreaming(true);
+    streamBufferRef.current = "";
     setStreamingText("");
+    setIsStreaming(true);
 
     const tempUserId = `temp-${Date.now()}`;
     const optimisticUser: Message = {
@@ -482,20 +658,16 @@ export default function App() {
           onMeta: (meta) => {
             if (meta.context) setContextPreview(meta.context);
           },
-          onToken: (text) => {
-            setStreamingText((prev) => prev + text);
-          },
+          onToken: pushStreamToken,
           onDone: async () => {
-            setIsStreaming(false);
-            setStreamingText("");
+            resetStreamVisuals();
             await refreshMessages(activeSceneId);
             if (settingsData?.settings.auto_extract_entities !== "false") {
               void runEntityExtraction(activeSceneId, false);
             }
           },
           onError: async (msg) => {
-            setIsStreaming(false);
-            setStreamingText("");
+            resetStreamVisuals();
             setErrorBanner(msg);
             await refreshMessages(activeSceneId);
           },
@@ -506,82 +678,135 @@ export default function App() {
       if ((err as Error).name !== "AbortError") {
         setErrorBanner(err instanceof Error ? err.message : "Could not connect");
       }
-      setIsStreaming(false);
-      setStreamingText("");
+      resetStreamVisuals();
       await refreshMessages(activeSceneId);
     } finally {
       abortRef.current = null;
     }
-  };
+  }, [
+    activeSceneId,
+    draft,
+    isStreaming,
+    messages,
+    provider,
+    pushStreamToken,
+    resetStreamVisuals,
+    refreshMessages,
+    settingsData?.settings.auto_extract_entities,
+    runEntityExtraction,
+  ]);
 
-  const handleStop = () => {
+  const handleStop = useCallback(() => {
     abortRef.current?.abort();
-    setIsStreaming(false);
-    setStreamingText("");
-    if (activeSceneId) refreshMessages(activeSceneId);
-  };
+    resetStreamVisuals();
+    if (activeSceneId) void refreshMessages(activeSceneId);
+  }, [activeSceneId, resetStreamVisuals, refreshMessages]);
 
-  const handleRegenerate = async (messageId: string) => {
-    if (!activeSceneId || isStreaming) return;
-    setErrorBanner(null);
-    setIsStreaming(true);
-    setStreamingText("");
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    try {
-      await streamRegenerateMessage(
-        activeSceneId,
-        { message_id: messageId, provider },
-        {
-          onMeta: (meta) => {
-            if (meta.context) setContextPreview(meta.context);
-          },
-          onToken: (text) => setStreamingText((prev) => prev + text),
-          onDone: async () => {
-            setIsStreaming(false);
-            setStreamingText("");
-            await refreshMessages(activeSceneId);
-            if (settingsData?.settings.auto_extract_entities !== "false") {
-              void runEntityExtraction(activeSceneId, false);
-            }
-          },
-          onError: async (msg) => {
-            setIsStreaming(false);
-            setStreamingText("");
-            setErrorBanner(msg);
-            await refreshMessages(activeSceneId);
-          },
-        },
-        controller.signal,
-      );
-    } catch (err) {
-      if ((err as Error).name !== "AbortError") {
-        setErrorBanner(err instanceof Error ? err.message : "Could not rewrite passage");
-      }
-      setIsStreaming(false);
+  const handleRegenerate = useCallback(
+    async (messageId: string) => {
+      if (!activeSceneId || isStreaming) return;
+      setErrorBanner(null);
+      streamBufferRef.current = "";
       setStreamingText("");
-      await refreshMessages(activeSceneId);
-    } finally {
-      abortRef.current = null;
-    }
-  };
+      setIsStreaming(true);
+      const controller = new AbortController();
+      abortRef.current = controller;
 
-  const handleEditMessage = async (messageId: string, content: string) => {
-    await api.editMessage(messageId, content);
-    if (activeSceneId) await refreshMessages(activeSceneId);
-  };
+      try {
+        await streamRegenerateMessage(
+          activeSceneId,
+          { message_id: messageId, provider },
+          {
+            onMeta: (meta) => {
+              if (meta.context) setContextPreview(meta.context);
+            },
+            onToken: pushStreamToken,
+            onDone: async () => {
+              resetStreamVisuals();
+              await refreshMessages(activeSceneId);
+              if (settingsData?.settings.auto_extract_entities !== "false") {
+                void runEntityExtraction(activeSceneId, false);
+              }
+            },
+            onError: async (msg) => {
+              resetStreamVisuals();
+              setErrorBanner(msg);
+              await refreshMessages(activeSceneId);
+            },
+          },
+          controller.signal,
+        );
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          setErrorBanner(err instanceof Error ? err.message : "Could not rewrite passage");
+        }
+        resetStreamVisuals();
+        await refreshMessages(activeSceneId);
+      } finally {
+        abortRef.current = null;
+      }
+    },
+    [
+      activeSceneId,
+      isStreaming,
+      provider,
+      pushStreamToken,
+      resetStreamVisuals,
+      refreshMessages,
+      settingsData?.settings.auto_extract_entities,
+      runEntityExtraction,
+    ],
+  );
 
-  const handleDeleteMessage = async (messageId: string) => {
-    await api.deleteMessage(messageId);
-    if (activeSceneId) await refreshMessages(activeSceneId);
-  };
+  const handleEditMessage = useCallback(
+    async (messageId: string, content: string) => {
+      await api.editMessage(messageId, content);
+      if (activeSceneId) await refreshMessages(activeSceneId);
+    },
+    [activeSceneId, refreshMessages],
+  );
 
-  const handleSwitchBranch = async (messageId: string) => {
-    if (!activeSceneId) return;
-    const nextChain = await api.activateBranch(activeSceneId, messageId);
-    setMessages(nextChain);
-  };
+  const handleDeleteMessage = useCallback(
+    async (messageId: string) => {
+      await api.deleteMessage(messageId);
+      if (activeSceneId) await refreshMessages(activeSceneId);
+    },
+    [activeSceneId, refreshMessages],
+  );
+
+  const handleSwitchBranch = useCallback(
+    async (messageId: string) => {
+      if (!activeSceneId) return;
+      const nextChain = await api.activateBranch(activeSceneId, messageId);
+      setMessages(nextChain);
+    },
+    [activeSceneId],
+  );
+
+  // Stable UI callbacks for memoized panels
+  const toggleTheme = useCallback(() => setTheme((t) => (t === "dark" ? "light" : "dark")), []);
+  const toggleLeft = useCallback(() => setLeftOpen((v) => !v), []);
+  const toggleRight = useCallback(() => setRightOpen((v) => !v), []);
+  const toggleFocus = useCallback(() => setFocusMode((v) => !v), []);
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const openStoryStyle = useCallback(() => setStoryModalMode("edit"), []);
+  const openNewStory = useCallback(() => setStoryModalMode("new"), []);
+  const openNewScene = useCallback(() => setNewSceneOpen(true), []);
+  const openCommitModal = useCallback(() => setCommitModalOpen(true), []);
+  const openStage = useCallback(() => setRightOpen(true), []);
+  const dismissError = useCallback(() => setErrorBanner(null), []);
+  const openEditChar = useCallback((item: Character | null) => setCharModal({ open: true, item }), []);
+  const openEditPlace = useCallback((item: Place | null) => setPlaceModal({ open: true, item }), []);
+  const openEditLore = useCallback((item: LoreEntry | null) => setLoreModal({ open: true, item }), []);
+  const setScenePlace = useCallback(
+    (placeId: string) => {
+      void handleUpdateScene({ place_id: placeId });
+    },
+    [handleUpdateScene],
+  );
+  const scanActiveScene = useCallback(() => {
+    if (activeSceneId) void runEntityExtraction(activeSceneId, true);
+  }, [activeSceneId, runEntityExtraction]);
 
   if (!backendReady) {
     return (
@@ -600,15 +825,15 @@ export default function App() {
         story={activeStory}
         scene={activeScene}
         theme={theme}
-        onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+        onToggleTheme={toggleTheme}
         leftOpen={leftOpen}
-        onToggleLeft={() => setLeftOpen((v) => !v)}
+        onToggleLeft={toggleLeft}
         rightOpen={rightOpen}
-        onToggleRight={() => setRightOpen((v) => !v)}
+        onToggleRight={toggleRight}
         focusMode={focusMode}
-        onToggleFocus={() => setFocusMode((v) => !v)}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onOpenStoryStyle={() => setStoryModalMode("edit")}
+        onToggleFocus={toggleFocus}
+        onOpenSettings={openSettings}
+        onOpenStoryStyle={openStoryStyle}
       />
 
       <div className="flex-1 flex min-h-0 overflow-hidden relative">
@@ -622,24 +847,24 @@ export default function App() {
             places={places}
             lore={lore}
             onSelectStory={handleSelectStory}
-            onNewStory={() => setStoryModalMode("new")}
+            onNewStory={openNewStory}
             onDeleteStory={handleDeleteStory}
             onSelectScene={setActiveSceneId}
-            onNewScene={() => setNewSceneOpen(true)}
+            onNewScene={openNewScene}
             onDeleteScene={handleDeleteScene}
-            onEditCharacter={(item) => setCharModal({ open: true, item })}
+            onEditCharacter={openEditChar}
             onDeleteCharacter={handleDeleteCharacter}
             onPromoteCharacter={handlePromoteCharacter}
             onDismissCharacter={handleDismissCharacter}
             onToggleCharacterInScene={handleToggleCharacterInScene}
-            onEditPlace={(item) => setPlaceModal({ open: true, item })}
+            onEditPlace={openEditPlace}
             onDeletePlace={handleDeletePlace}
             onPromotePlace={handlePromotePlace}
             onDismissPlace={handleDismissPlace}
-            onSetScenePlace={(placeId) => handleUpdateScene({ place_id: placeId })}
-            onEditLore={(item) => setLoreModal({ open: true, item })}
+            onSetScenePlace={setScenePlace}
+            onEditLore={openEditLore}
             onDeleteLore={handleDeleteLore}
-            onScanScene={() => activeSceneId && void runEntityExtraction(activeSceneId, true)}
+            onScanScene={scanActiveScene}
             isScanning={isScanningEntities}
           />
         )}
@@ -677,14 +902,14 @@ export default function App() {
                 <div className="flex items-center justify-center gap-2.5 pt-1">
                   <button
                     type="button"
-                    onClick={() => setStoryModalMode("new")}
+                    onClick={openNewStory}
                     className="flex items-center gap-1.5 px-4 py-2 rounded text-xs font-medium cursor-pointer btn-mono-primary"
                   >
                     <Plus size={13} /> Begin a Story
                   </button>
                   <button
                     type="button"
-                    onClick={() => setSettingsOpen(true)}
+                    onClick={openSettings}
                     className="flex items-center gap-1.5 px-3.5 py-2 rounded text-xs cursor-pointer"
                     style={{
                       border: "1px solid var(--border-strong)",
@@ -704,7 +929,7 @@ export default function App() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => setNewSceneOpen(true)}
+                  onClick={openNewScene}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded text-xs font-medium cursor-pointer btn-mono-primary"
                 >
                   <Plus size={13} /> Open a Scene
@@ -722,12 +947,12 @@ export default function App() {
                 streamingText={streamingText}
                 isStreaming={isStreaming}
                 errorBanner={errorBanner}
-                onDismissError={() => setErrorBanner(null)}
+                onDismissError={dismissError}
                 onEditMessage={handleEditMessage}
                 onDeleteMessage={handleDeleteMessage}
                 onRegenerateMessage={handleRegenerate}
                 onSwitchBranch={handleSwitchBranch}
-                onOpenStage={() => setRightOpen(true)}
+                onOpenStage={openStage}
               />
 
               <Composer
@@ -740,7 +965,7 @@ export default function App() {
                 provider={provider}
                 onChangeProvider={setProvider}
                 geminiConfigured={Boolean(settingsData?.gemini.configured)}
-                onOpenCommitModal={() => setCommitModalOpen(true)}
+                onOpenCommitModal={openCommitModal}
                 canCommit={messages.length > 0}
               />
             </>
@@ -781,6 +1006,9 @@ export default function App() {
       {charModal.open && activeStory && (
         <CharacterModal
           initial={charModal.item}
+          otherCharacters={
+            charModal.item ? characters.filter((c) => c.id !== charModal.item!.id) : undefined
+          }
           onSave={async (data) => {
             if (charModal.item) {
               const updated = await api.updateCharacter(charModal.item.id, data);
@@ -794,6 +1022,13 @@ export default function App() {
               syncStoryCounts(activeStoryId, nextChars, places);
             }
           }}
+          onMergeDuplicate={
+            charModal.item
+              ? async (duplicateId) => {
+                  await handleMergeCharacter(charModal.item!.id, duplicateId);
+                }
+              : undefined
+          }
           onDelete={
             charModal.item
               ? async () => {

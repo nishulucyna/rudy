@@ -90,6 +90,7 @@ def preview_context(scene_id: str, payload: ContextPreviewRequest) -> dict:
             if provider_name == "gemini"
             else int(settings.get("ollama_context_tokens", "6500"))
         )
+        max_out = int(settings.get("max_output_tokens", "700"))
         try:
             compiled = compile_scene_context(
                 conn=conn,
@@ -97,6 +98,7 @@ def preview_context(scene_id: str, payload: ContextPreviewRequest) -> dict:
                 provider=provider_name,
                 total_budget=budget,
                 draft_input=payload.draft_input,
+                max_output_tokens=max_out,
             )
         except ValueError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -150,6 +152,7 @@ async def send_message(scene_id: str, payload: SendMessageRequest) -> StreamingR
             scene_id=scene_id,
             provider=provider_name,
             total_budget=params.context_tokens,
+            max_output_tokens=params.max_output_tokens,
         )
 
     async def event_stream() -> AsyncIterator[str]:
@@ -245,6 +248,7 @@ async def regenerate_message(scene_id: str, payload: RegenerateRequest) -> Strea
             provider=provider_name,
             total_budget=params.context_tokens,
             exclude_message_id=target["id"],
+            max_output_tokens=params.max_output_tokens,
         )
         # Trim any messages that occurred after target's parent in the chain
         chain = get_active_branch_messages(conn, scene_id)

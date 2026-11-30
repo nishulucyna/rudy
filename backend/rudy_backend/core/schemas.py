@@ -62,6 +62,10 @@ class CharacterUpdate(BaseModel):
     always_include: bool | None = None
 
 
+class CharacterMergeRequest(BaseModel):
+    duplicate_id: str = Field(min_length=1)
+
+
 # --- Places ---
 
 class PlaceCreate(BaseModel):

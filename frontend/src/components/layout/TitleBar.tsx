@@ -1,3 +1,4 @@
+import { memo } from "react";
 import {
   Maximize2,
   Minimize2,
@@ -26,7 +27,7 @@ interface TitleBarProps {
   onOpenStoryStyle: () => void;
 }
 
-export function TitleBar({
+export const TitleBar = memo(function TitleBar({
   story,
   scene,
   theme,
@@ -55,7 +56,7 @@ export function TitleBar({
           <button
             type="button"
             onClick={onToggleLeft}
-            title={leftOpen ? "Hide notebook" : "Show notebook"}
+            title={leftOpen ? "Hide notebook (Ctrl+[)" : "Show notebook (Ctrl+[)"}
             className="p-1.5 rounded transition-colors cursor-pointer"
             style={{
               color: leftOpen ? "var(--ink-primary)" : "var(--ink-muted)",
@@ -79,7 +80,7 @@ export function TitleBar({
                 /
               </span>
               <span
-                className="text-xs tracking-wide truncate max-w-[220px] sm:max-w-[300px]"
+                className="text-xs tracking-wide truncate max-w-[180px] sm:max-w-[280px]"
                 style={{ color: "var(--ink-secondary)" }}
               >
                 {story.title}
@@ -129,7 +130,7 @@ export function TitleBar({
         <button
           type="button"
           onClick={onToggleFocus}
-          title={focusMode ? "Exit focus" : "Focus mode"}
+          title={focusMode ? "Exit focus (Esc)" : "Focus mode (Ctrl+Shift+F)"}
           className="p-1.5 rounded transition-colors cursor-pointer"
           style={{
             color: focusMode ? "var(--ink-primary)" : "var(--ink-muted)",
@@ -143,7 +144,7 @@ export function TitleBar({
           <button
             type="button"
             onClick={onToggleRight}
-            title={rightOpen ? "Hide scene notes" : "Scene notes & memory"}
+            title={rightOpen ? "Hide scene notes (Ctrl+])" : "Scene notes & memory (Ctrl+])"}
             className="p-1.5 rounded transition-colors cursor-pointer"
             style={{
               color: rightOpen ? "var(--ink-primary)" : "var(--ink-muted)",
@@ -166,4 +167,4 @@ export function TitleBar({
       </div>
     </header>
   );
-}
+});

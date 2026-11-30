@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Eraser, RefreshCw, Trash2 } from "lucide-react";
 import type { Character, ContextPreview, Place, Scene } from "../../types";
 
@@ -14,7 +14,7 @@ interface RightDrawerProps {
   onRefreshPreview: () => void;
 }
 
-export function RightDrawer({
+export const RightDrawer = memo(function RightDrawer({
   scene,
   characters,
   places,
@@ -31,9 +31,18 @@ export function RightDrawer({
   const [confirmAction, setConfirmAction] = useState<"clear" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const canonCharacters = characters.filter((c) => c.tier !== "passing");
-  const canonPlaces = places.filter((p) => p.tier !== "passing");
-  const presentSet = new Set(scene?.present_character_ids || []);
+  const canonCharacters = useMemo(
+    () => characters.filter((c) => c.tier !== "passing"),
+    [characters],
+  );
+  const canonPlaces = useMemo(
+    () => places.filter((p) => p.tier !== "passing"),
+    [places],
+  );
+  const presentSet = useMemo(
+    () => new Set(scene?.present_character_ids || []),
+    [scene?.present_character_ids],
+  );
 
   const toggleCharacter = (id: string) => {
     if (!scene) return;
@@ -45,7 +54,7 @@ export function RightDrawer({
 
   return (
     <aside
-      className="w-[312px] shrink-0 h-full flex flex-col z-10"
+      className="w-[312px] shrink-0 h-full flex flex-col z-10 animate-drawer-right"
       style={{
         borderLeft: "1px solid var(--border-hairline)",
         background: "var(--bg-elevated)",
@@ -59,7 +68,7 @@ export function RightDrawer({
         <button
           type="button"
           onClick={() => setSection("stage")}
-          className="py-1.5 rounded font-mono-meta text-[10px] uppercase tracking-[0.14em] cursor-pointer"
+          className="py-1.5 rounded font-mono-meta text-[10px] uppercase tracking-[0.14em] transition-colors cursor-pointer"
           style={{
             background: section === "stage" ? "var(--bg-active)" : "transparent",
             color: section === "stage" ? "var(--ink-primary)" : "var(--ink-muted)",
@@ -74,7 +83,7 @@ export function RightDrawer({
             setSection("memory");
             onRefreshPreview();
           }}
-          className="py-1.5 rounded font-mono-meta text-[10px] uppercase tracking-[0.14em] cursor-pointer"
+          className="py-1.5 rounded font-mono-meta text-[10px] uppercase tracking-[0.14em] transition-colors cursor-pointer"
           style={{
             background: section === "memory" ? "var(--bg-active)" : "transparent",
             color: section === "memory" ? "var(--ink-primary)" : "var(--ink-muted)",
@@ -446,4 +455,4 @@ export function RightDrawer({
       </div>
     </aside>
   );
-}
+});

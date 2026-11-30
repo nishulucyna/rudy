@@ -12,8 +12,10 @@ from ..core.database import (
     sync_fts_entry,
     utc_now,
 )
+from ..core.entity_extractor import merge_character_profiles
 from ..core.schemas import (
     CharacterCreate,
+    CharacterMergeRequest,
     CharacterUpdate,
     LoreCreate,
     LoreUpdate,
@@ -172,6 +174,18 @@ def dismiss_character(character_id: str) -> dict:
             (now, character_id),
         )
         return {"dismissed": True, "id": character_id}
+
+
+@router.post("/characters/{character_id}/merge")
+def merge_character(character_id: str, payload: CharacterMergeRequest) -> dict:
+    """Merge a duplicate character profile into `character_id`, combining notes, aliases,
+    relationships, and scene presence, then deleting the duplicate row cleanly."""
+    with db_session() as conn:
+        try:
+            merged = merge_character_profiles(conn, keep_id=character_id, drop_id=payload.duplicate_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return merged
 
 
 @router.delete("/characters/{character_id}")
